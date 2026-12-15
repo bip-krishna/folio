@@ -1,19 +1,30 @@
+<img align="right" src="docs/screenshots/folio-icon.png" width="88" alt="Folio’s pink gingham notebook with gold rings and a daisy">
+
 # Folio
 
 A free, local-first sketchbook for iPhone, iPad, and Mac. Create a notebook, choose a cover and paper, and write with a keyboard, Apple Pencil, finger, or mouse. The app has no account requirement, purchases, or notebook quotas.
 
 ## Screenshots
 
-The sample *Botanical studies* notebook shows how Folio adapts from an iPhone to a wider window. Shelf tabs fit across a phone. iPad and Mac have room for a sidebar and page thumbnails. The mobile images are Xcode simulator captures, and the Mac images show the native app window. Select a screenshot for the full-size image.
+The shelf fits four tabs across an iPhone. Wider windows have a sidebar and page thumbnails. Open the same pen in the toolbar, brush options or Pencil wheel and you’ll see the same illustrated tip. Each swatch shows the ink color at its center.
 
-| iPhone 18 Pro | 11-inch iPad Pro | MacBook Air |
+| iPhone 17 | 11-inch iPad Pro | Mac |
 | :---: | :---: | :---: |
-| [<img src="docs/screenshots/iphone-shelf.png" width="160" alt="iPhone bookshelf with illustrated spiral covers and a paper tray">](docs/screenshots/iphone-shelf.png) | [<img src="docs/screenshots/ipad-editor.png" width="240" alt="iPad editor with a floating tool pill above a willow sketch">](docs/screenshots/ipad-editor.png) | [<img src="docs/screenshots/mac-editor.png" width="340" alt="Mac notebook window with a floating tool pill and a dotted drawing page">](docs/screenshots/mac-editor.png) |
-| [View iPhone editor](docs/screenshots/iphone-editor.png) | [View iPad shelf](docs/screenshots/ipad-shelf.png) | [View Mac shelf](docs/screenshots/mac-shelf.png) |
+| [<img src="docs/screenshots/iphone-shelf.png" width="160" alt="Folio shelf on iPhone with four illustrated spiral notebooks">](docs/screenshots/iphone-shelf.png) | [<img src="docs/screenshots/ipad-pencil-toolkit.png" width="240" alt="Glass Pencil wheel and floating pen controls over ruled paper">](docs/screenshots/ipad-pencil-toolkit.png) | [<img src="docs/screenshots/mac-shelf.png" width="340" alt="Mac bookshelf with illustrated covers, a glass sidebar and a paper tray">](docs/screenshots/mac-shelf.png) |
+| [New notebook](docs/screenshots/iphone-new-notebook.png) · [Pen tips](docs/screenshots/iphone-brush-options.png) | [Bookshelf](docs/screenshots/ipad-shelf.png) · [New notebook](docs/screenshots/ipad-new-notebook.png) | [Writing tools](docs/screenshots/mac-tools.png) · [Magic Pen](docs/screenshots/mac-magic-pen.png) |
 
-The text tool places the cursor beside the sketch to type “leaf tip.” [Typing on iPhone](docs/screenshots/iphone-inline-text.png) · [Typing on iPad](docs/screenshots/ipad-inline-text.png)
+These images come from Xcode’s iPhone and iPad simulators and the native Mac window. Select one to see it at full size.
 
-The *Ink studies* notebook shows the same sample path in cobalt Monoline, white Pen, and rose Fountain on Midnight dots. Each curve uses the same changes in pressure so you can compare the tips. [Compare the three sample strokes](docs/screenshots/ipad-handwriting.png) · [iPad brush controls](docs/screenshots/ipad-brush-options.png) · [iPhone brush controls](docs/screenshots/iphone-brush-options.png)
+On iOS, iPadOS and macOS 26 and later, the controls use Liquid Glass. Earlier systems use a frosted material. Reduce Transparency or Increase Contrast switches the glass controls to solid surfaces. Reduce Motion turns off the custom press animation. The paper, ink and exported PDFs keep their original colors.
+
+<details>
+<summary>Illustrated notebooks from earlier builds</summary>
+
+The *Botanical studies* examples show how the Text tool places the cursor beside a sketch. [iPhone](docs/screenshots/iphone-editor.png) · [iPad](docs/screenshots/ipad-editor.png) · [Mac](docs/screenshots/mac-editor.png) · [Typing on iPhone](docs/screenshots/iphone-inline-text.png) · [Typing on iPad](docs/screenshots/ipad-inline-text.png)
+
+The *Ink studies* notebook shows the same sample path in cobalt Monoline, white Pen, and rose Fountain on Midnight dots. Each curve uses the same changes in pressure so you can compare the tips. [Compare the three sample strokes](docs/screenshots/ipad-handwriting.png)
+
+</details>
 
 ## Downloads and releases
 
