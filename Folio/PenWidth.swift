@@ -13,28 +13,59 @@ enum PenWidth: CGFloat, CaseIterable {
         }
     }
 
-    func value(for tool: Tool) -> CGFloat {
-        guard tool == .highlight else { return rawValue }
+    func value(for tool: Tool, tip: InkPenTip = .pen) -> CGFloat {
+        let sizes: (CGFloat, CGFloat, CGFloat)
+        if tool == .highlight {
+            sizes = (8, 16, 28)
+        } else {
+            switch tip {
+            case .pen: return rawValue
+            case .monoline: sizes = (1.3, 2.5, 4)
+            case .fountain: sizes = (1.5, 3, 6)
+            case .pencil: sizes = (2.5, 5, 10)
+            case .calligraphy: sizes = (5, 12, 24)
+            case .crayon: sizes = (10, 20, 35)
+            case .watercolor: sizes = (10, 24, 48)
+            }
+        }
         switch self {
-        case .fine: return 8
-        case .medium: return 16
-        case .broad: return 28
+        case .fine: return sizes.0
+        case .medium: return sizes.1
+        case .broad: return sizes.2
         }
     }
 
-    static func range(for tool: Tool) -> ClosedRange<CGFloat> {
-        tool == .highlight ? 6...36 : 1...10
+    static func range(for tool: Tool, tip: InkPenTip) -> ClosedRange<CGFloat> {
+        if tool == .highlight { return 6...36 }
+        switch tip {
+        case .pen: return 1...10
+        case .monoline: return 0.5...4
+        case .fountain: return 1.5...14
+        case .pencil: return 2.5...16
+        case .calligraphy: return 5...40
+        case .crayon: return 10...50
+        case .watercolor: return 10...80
+        }
     }
 }
 
 enum InkPenTip: String, CaseIterable {
-    case pen, monoline, fountain
+    case pen, monoline, fountain, pencil, calligraphy, crayon, watercolor
+
+    static var available: [Self] {
+        if #available(iOS 26, macOS 26, *) { return allCases }
+        return allCases.filter { $0 != .calligraphy }
+    }
 
     var title: String {
         switch self {
         case .pen: "Pen"
         case .monoline: "Monoline"
         case .fountain: "Fountain"
+        case .pencil: "Pencil"
+        case .calligraphy: "Calligraphy"
+        case .crayon: "Crayon"
+        case .watercolor: "Watercolor"
         }
     }
 
@@ -43,7 +74,30 @@ enum InkPenTip: String, CaseIterable {
         case .pen: "pencil.tip"
         case .monoline: "pencil.line"
         case .fountain: "pencil.tip.crop.circle"
+        case .pencil: "pencil"
+        case .calligraphy: "pencil.tip.crop.circle.fill"
+        case .crayon: "scribble"
+        case .watercolor: "paintbrush.pointed"
         }
+    }
+}
+
+enum InkLineStyle: String, CaseIterable {
+    case solid, dashed, dotted
+
+    var title: String { rawValue.capitalized }
+}
+
+/// The floating inspector, the Pencil wheel and the canvas observe the same
+/// settings. Changing the highlighter must not change the pen's next stroke.
+struct StrokePreferences: DynamicProperty {
+    @AppStorage("folio.pen.lineStyle") private var pen = InkLineStyle.solid
+    @AppStorage("folio.highlight.lineStyle") private var marker = InkLineStyle.solid
+    @AppStorage("folio.calligraphy.angle") var angle = 35.0
+    @AppStorage("folio.calligraphy.followRoll") var followRoll = true
+
+    func style(for tool: Tool) -> Binding<InkLineStyle> {
+        tool == .highlight ? $marker : $pen
     }
 }
 
@@ -55,7 +109,33 @@ struct InkPreferences: DynamicProperty {
     @AppStorage("folio.marker.width") private var markerWidth = Double(PenWidth.medium.value(for: .highlight))
     @AppStorage("folio.pen.tip") private var tip = InkPenTip.monoline
 
-    var penTip: Binding<InkPenTip> { $tip }
+    #if os(iOS)
+    @AppStorage("folio.pen.pressure.width") private var pressure = Double(PenWidth.medium.rawValue)
+    @AppStorage("folio.pen.fountain.width") private var fountain = Double(PenWidth.medium.value(for: .pen, tip: .fountain))
+    @AppStorage("folio.pen.pencil.width") private var pencil = Double(PenWidth.medium.value(for: .pen, tip: .pencil))
+    @AppStorage("folio.pen.calligraphy.width") private var calligraphy = Double(PenWidth.medium.value(for: .pen, tip: .calligraphy))
+    @AppStorage("folio.pen.crayon.width") private var crayon = Double(PenWidth.medium.value(for: .pen, tip: .crayon))
+    @AppStorage("folio.pen.watercolor.width") private var watercolor = Double(PenWidth.medium.value(for: .pen, tip: .watercolor))
+
+    var penTip: Binding<InkPenTip> {
+        Binding(get: { InkPenTip.available.contains(tip) ? tip : .monoline }, set: { tip = $0 })
+    }
+
+    private var tipWidth: Binding<Double> {
+        switch penTip.wrappedValue {
+        case .pen: $pressure
+        case .monoline: $penWidth
+        case .fountain: $fountain
+        case .pencil: $pencil
+        case .calligraphy: $calligraphy
+        case .crayon: $crayon
+        case .watercolor: $watercolor
+        }
+    }
+    #else
+    var penTip: Binding<InkPenTip> { .constant(.pen) }
+    private var tipWidth: Binding<Double> { $penWidth }
+    #endif
 
     func pigment(for tool: Tool, darkPaper: Bool = false) -> Binding<Pigment> {
         if tool == .highlight { return $markerColor }
@@ -63,9 +143,11 @@ struct InkPreferences: DynamicProperty {
     }
 
     func width(for tool: Tool) -> Binding<CGFloat> {
-        let stored = tool == .highlight ? $markerWidth : $penWidth
-        return Binding(get: { CGFloat(stored.wrappedValue) },
-                       set: { stored.wrappedValue = Double($0) })
+        let stored = tool == .highlight ? $markerWidth : tipWidth
+        let range = PenWidth.range(for: tool, tip: penTip.wrappedValue)
+        @Sendable func clamp(_ value: CGFloat) -> CGFloat { min(range.upperBound, max(value, range.lowerBound)) }
+        return Binding(get: { clamp(CGFloat(stored.wrappedValue)) },
+                       set: { stored.wrappedValue = Double(clamp($0)) })
     }
 }
 

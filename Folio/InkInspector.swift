@@ -7,29 +7,73 @@ struct InkInspector: View {
     @Binding var penTip: InkPenTip
     var colorsOnly = false
     var pickedColor: (() -> Void)?
+    private var preferences = StrokePreferences()
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            controls.fixedSize(horizontal: false, vertical: true)
+            ScrollView { controls }
+        }
+    }
+
+    private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
             #if os(iOS)
             if tool == .pen && !colorsOnly {
-                sectionTitle("Tip")
-                HStack(spacing: 4) {
-                    ForEach(InkPenTip.allCases, id: \.self) { tip in
+                sectionTitle("Pen tips")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                    ForEach(InkPenTip.available, id: \.self) { tip in
                         Button {
                             penTip = tip
                         } label: {
-                            Text(tip.title)
-                                .font(.system(.subheadline, design: .rounded).weight(.medium))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(tip == penTip ? FolioStyle.blush : .clear, in: Capsule())
-                                .contentShape(Rectangle())
+                            VStack(spacing: 2) {
+                                Image(systemName: tip.symbol).font(.system(size: 16))
+                                Text(tip.title).font(.system(.caption, design: .rounded).weight(.medium))
+                                    .lineLimit(1).minimumScaleFactor(0.76)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(tip == penTip ? FolioStyle.blush : FolioStyle.cream, in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
                         }
+                        .accessibilityLabel(tip.title)
                         .accessibilityIdentifier("inkTip-" + tip.rawValue)
                         .accessibilityAddTraits(tip == penTip ? .isSelected : [])
                     }
                 }
-                .padding(3)
-                .background(FolioStyle.cream, in: Capsule())
+                if penTip == .calligraphy {
+                    HStack {
+                        Image(systemName: "rectangle.fill")
+                            .resizable().frame(width: 23, height: 5)
+                            .rotationEffect(.degrees(preferences.angle))
+                            .accessibilityHidden(true)
+                        Slider(value: preferences.$angle, in: -90...90, step: 1) { Text("Nib angle") }
+                            .accessibilityIdentifier("inkNibAngle")
+                            .accessibilityValue("\(Int(preferences.angle)) degrees")
+                        Text("\(Int(preferences.angle))°").monospacedDigit()
+                    }
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        Toggle("Follow Pencil Pro barrel roll", isOn: preferences.$followRoll)
+                            .accessibilityIdentifier("inkBarrelRoll")
+                    }
+                }
+            }
+            if !colorsOnly {
+                HStack(spacing: 4) {
+                    ForEach(InkLineStyle.allCases, id: \.self) { style in
+                        let selected = preferences.style(for: tool).wrappedValue == style
+                        Button { preferences.style(for: tool).wrappedValue = style } label: {
+                            VStack(spacing: 3) {
+                                LineSample(style: style)
+                                Text(style.title).font(.caption.weight(.medium))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(selected ? tool.selectionTint : FolioStyle.cream, in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("inkStyle-" + style.rawValue)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
             }
             #endif
 
@@ -60,11 +104,11 @@ struct InkInspector: View {
                 }
                 HStack(spacing: 4) {
                     ForEach(PenWidth.allCases, id: \.self) { size in
-                        InkWidthChoice(size: size, tool: tool, nib: $nib, labelled: true, slot: 44)
+                        InkWidthChoice(size: size, tool: tool, penTip: penTip, nib: $nib, labelled: true, slot: 44)
                             .accessibilityIdentifier("inkWidth-" + size.label.lowercased())
                     }
                 }
-                Slider(value: $nib, in: PenWidth.range(for: tool), step: tool == .highlight ? 1 : 0.1) {
+                Slider(value: $nib, in: PenWidth.range(for: tool, tip: penTip), step: tool == .highlight ? 1 : 0.1) {
                     Text("Stroke width")
                 }
                 .tint(FolioStyle.accent)
@@ -81,8 +125,28 @@ struct InkInspector: View {
     }
 }
 
+struct LineSample: View {
+    let style: InkLineStyle
+
+    var body: some View {
+        let dash: [CGFloat] = switch style {
+        case .solid: []
+        case .dashed: [7, 6]
+        case .dotted: [0.1, 6]
+        }
+        Path { line in
+            line.move(to: CGPoint(x: 2, y: 6))
+            line.addLine(to: CGPoint(x: 38, y: 6))
+        }
+        .stroke(style: StrokeStyle(lineWidth: 2.8, lineCap: .round, dash: dash))
+        .frame(width: 40, height: 12)
+        .accessibilityHidden(true)
+    }
+}
+
 struct QuickInkStrip: View {
     let tool: Tool
+    let penTip: InkPenTip
     @Binding var pigment: Pigment
     @Binding var nib: CGFloat
 
@@ -110,7 +174,7 @@ struct QuickInkStrip: View {
             CustomInkColors(tool: tool, pigment: $pigment, showsRemembered: false, slot: slot)
             Rectangle().fill(FolioStyle.line).frame(width: 1, height: 17).padding(.horizontal, 4)
             ForEach(PenWidth.allCases, id: \.self) { size in
-                InkWidthChoice(size: size, tool: tool, nib: $nib, labelled: false, slot: slot)
+                InkWidthChoice(size: size, tool: tool, penTip: penTip, nib: $nib, labelled: false, slot: slot)
                     .accessibilityIdentifier("quickWidth-" + size.label.lowercased())
             }
         }
@@ -193,12 +257,13 @@ private struct InkSwatch: View {
 private struct InkWidthChoice: View {
     let size: PenWidth
     let tool: Tool
+    let penTip: InkPenTip
     @Binding var nib: CGFloat
     let labelled: Bool
     let slot: CGFloat
 
     var body: some View {
-        let width = size.value(for: tool)
+        let width = size.value(for: tool, tip: penTip)
         let selected = abs(nib - width) < 0.01
         Button {
             nib = width

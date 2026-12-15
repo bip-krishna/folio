@@ -1,5 +1,44 @@
 import PencilKit
 
+/// Keep newer PencilKit data intact even on systems that cannot decode it.
+/// A lasso move on an older device still applies when reopening on a newer one.
+struct ExtendedInk: Codable {
+    private let data: Data
+    private let version: Int
+    private var offset: CGSize = .zero
+    private(set) var drawing: PKDrawing?
+
+    private enum CodingKeys: CodingKey { case data, offset, version }
+
+    init(_ drawing: PKDrawing) {
+        data = drawing.dataRepresentation()
+        version = drawing.requiredContentVersion.rawValue
+        self.drawing = drawing
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        data = try container.decode(Data.self, forKey: .data)
+        version = try container.decode(Int.self, forKey: .version)
+        if version <= Self.supportedVersion.rawValue { drawing = try? PKDrawing(data: data) }
+        translate(by: try container.decode(CGSize.self, forKey: .offset))
+    }
+
+    private static var supportedVersion: PKContentVersion {
+        if #available(iOS 27, macOS 27, *) { return .version5 }
+        if #available(iOS 26, macOS 26, *) { return .version4 }
+        if #available(iOS 17.5, macOS 14.5, *) { return .version3 }
+        return .version2
+    }
+
+    mutating func translate(by delta: CGSize) {
+        guard delta != .zero else { return }
+        offset.width += delta.width
+        offset.height += delta.height
+        drawing = drawing?.transformed(using: CGAffineTransform(translationX: delta.width, y: delta.height))
+    }
+}
+
 extension Mark {
     init(pencilStroke: PKStroke, pageScale: CGFloat, pigment: Pigment, width: CGFloat, highlighted: Bool) {
         let drawing = PKDrawing(strokes: [pencilStroke])
@@ -14,7 +53,12 @@ extension Mark {
         if let end = path.last?.location.applying(transform), points.last != end {
             points.append(end)
         }
-        self.init(points: points, pigment: pigment, width: width, highlighted: highlighted, pencilDrawing: pageDrawing)
+        self.init(points: points, pigment: pigment, width: width, highlighted: highlighted)
+        if pageDrawing.requiredContentVersion.rawValue > PKContentVersion.version2.rawValue {
+            extendedInk = ExtendedInk(pageDrawing)
+        } else {
+            standardDrawing = pageDrawing
+        }
     }
 }
 

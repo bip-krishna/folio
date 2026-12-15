@@ -32,7 +32,7 @@ struct EditorToolPill: View {
             .padding(.horizontal, 8)
 
             if offersQuickStrip && tool.isInkTool {
-                QuickInkStrip(tool: tool, pigment: $pigment, nib: $nib)
+                QuickInkStrip(tool: tool, penTip: penTip, pigment: $pigment, nib: $nib)
             }
         }
         .padding(.vertical, 6)
