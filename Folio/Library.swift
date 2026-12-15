@@ -227,7 +227,7 @@ extension Library {
 
     private func canChangeLink(_ id: UUID) -> Bool {
         guard syncState[id] == .saving else { return true }
-        problem = "A PDF save is in progress. Try again when it finishes."
+        problem = "A save is in progress. Try again when it finishes."
         return false
     }
 
@@ -398,12 +398,17 @@ extension Library {
             current.link?.lastSave = Date()
             try store(current)
             try FileManager.default.removeItem(at: outboxURL(id))
-            syncState[id] = nil
-            retrySeconds[id] = nil
-            if record.revision < link.revision {
-                await syncNow(id)
-            } else { scheduleSync(id) }
+            await finishSync(id, saved: record.revision, requested: link.revision)
         } catch { reportSyncIssue(error, id: id) }
+    }
+
+    // Replaying an interrupted upload can acknowledge an older revision. A
+    // manual save must still reach the revision the user requested, even paused.
+    private func finishSync(_ id: UUID, saved: Int, requested: Int) async {
+        syncState[id] = nil
+        retrySeconds[id] = nil
+        if saved < requested { await syncNow(id) }
+        else { scheduleSync(id) }
     }
 
     private func reportSyncIssue(_ error: Error, id: UUID) {
@@ -488,9 +493,7 @@ extension Library {
             current.notebookDrive?.savedRevision = record.revision
             try store(current)
             try? FileManager.default.removeItem(at: notebookOutboxURL(id))
-            syncState[id] = nil
-            retrySeconds[id] = nil
-            scheduleSync(id)
+            await finishSync(id, saved: record.revision, requested: link.revision)
         } catch { reportSyncIssue(error, id: id) }
     }
 
@@ -502,7 +505,8 @@ extension Library {
     func openDriveNotebook(_ file: DriveNotebookFile, accountID: String,
                            asCopy: Bool = false, refreshOnly: Bool = false) async throws -> UUID {
         guard let id = file.notebookID else { throw DriveNotebookIssue.invalid }
-        if !asCopy, let existing = books.first(where: { $0.id == id }) {
+        let startingBook = books.first(where: { $0.id == id })
+        if !asCopy, let existing = startingBook {
             guard let link = existing.notebookDrive, link.accountID == accountID, link.fileID == file.id else {
                 throw DriveNotebookIssue.localID
             }
@@ -521,7 +525,10 @@ extension Library {
                 guard var link = current.notebookDrive, link.accountID == accountID, link.fileID == file.id else {
                     throw DriveNotebookIssue.localID
                 }
-                guard !link.hasChanges, syncState[id] != .saving, openNotebooks[id] == nil else { return id }
+                // Another window can finish an entire upload or refresh while
+                // we download. A clean link alone does not prove it is unchanged.
+                guard link == startingBook?.notebookDrive, !link.hasChanges,
+                      syncState[id] != .saving, openNotebooks[id] == nil else { return id }
                 link.baseline = baseline
                 book.notebookDrive = link
                 book.scrolling = current.scrolling
@@ -529,6 +536,7 @@ extension Library {
                 return id
             }
             if refreshOnly { return id }
+            guard startingBook == nil else { throw CancellationError() }
             book.notebookDrive = NotebookDriveLink(accountID: accountID, fileID: file.id, baseline: baseline, revision: 0)
         }
         try write(book)

@@ -4,6 +4,47 @@ import Testing
 
 @MainActor
 struct DriveNotebookTests {
+    @Test func manualRetryIncludesEditsMadeAfterAnInterruptedUpload() async throws {
+        let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        let drive = NotebookTestDrive()
+        let library = Library(directory: path, driveNotebooks: drive)
+        let id = try #require(library.create(title: "Before", cover: .clay, stock: .plain))
+        try library.enableDriveNotebook(id, accountID: "same-account")
+        library.setAutomatic(false, for: id)
+        await drive.dropAcknowledgement()
+        await library.syncNow(id)
+        library.rename(id, to: "After")
+
+        let reopened = Library(directory: path, driveNotebooks: drive)
+        await reopened.syncNow(id)
+        #expect(await drive.file()?.name == "After.folio")
+        #expect(await drive.creates == 1)
+        #expect(reopened.books.first?.notebookDrive?.hasChanges == false)
+        #expect(reopened.books.first?.notebookDrive?.automatic == false)
+    }
+
+    @Test func lateDownloadCannotRollBackACompletedLocalSave() async throws {
+        let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        let drive = NotebookTestDrive()
+        let library = Library(directory: path, driveNotebooks: drive)
+        let id = try #require(library.create(title: "Old", cover: .clay, stock: .plain))
+        try library.enableDriveNotebook(id, accountID: "same-account")
+        library.setAutomatic(false, for: id)
+        await library.syncNow(id)
+        let file = try #require(await drive.file())
+        let listing = DriveNotebookFile(id: file.id, name: file.name, sha256Checksum: nil, appProperties: file.appProperties)
+        await drive.beforeNextDownloadReturns {
+            await library.rename(id, to: "New")
+            await library.syncNow(id)
+        }
+        await library.refreshDriveNotebooks([listing], accountID: "same-account")
+        #expect(await drive.file()?.name == "New.folio")
+        #expect(library.books.first?.title == "New")
+        #expect(Library(directory: path, driveNotebooks: drive).books.first?.title == "New")
+    }
+
     @Test func usersCanOpenAndEditTheSameNotebookFromTwoLibraries() async throws {
         let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: path) }
@@ -81,6 +122,9 @@ struct DriveNotebookTests {
 }
 
 private actor NotebookTestDrive: DriveNotebookStore {
+    private var beforeReturn: (@Sendable () async -> Void)?
+    func beforeNextDownloadReturns(_ action: @escaping @Sendable () async -> Void) { beforeReturn = action }
+
     private var item: (id: String, book: UUID, filename: String, bytes: Data)?
     private var loseReply = false
     private(set) var uploads = 0
@@ -92,8 +136,11 @@ private actor NotebookTestDrive: DriveNotebookStore {
         return "reserved-\(reservations)"
     }
 
-    func downloadNotebook(file: DriveNotebookFile, accountID: String) throws -> Data {
+    func downloadNotebook(file: DriveNotebookFile, accountID: String) async throws -> Data {
         guard let item, file.id == item.id, accountID == "same-account" else { throw DriveIssue.permission }
+        let action = beforeReturn
+        beforeReturn = nil
+        await action?()
         return item.bytes
     }
 
