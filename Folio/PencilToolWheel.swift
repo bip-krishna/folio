@@ -6,6 +6,7 @@ struct PencilToolWheel: View {
     @Binding var pigment: Pigment
     @Binding var nib: CGFloat
     let penTip: InkPenTip
+    let history: PencilHistory
     let anchor: UnitPoint
     let inspect: (PencilPalette) -> Void
     let close: () -> Void
@@ -19,13 +20,11 @@ struct PencilToolWheel: View {
 
     var body: some View {
         GeometryReader { area in
-            let diameter = min(210, min(area.size.width, area.size.height) - 8)
+            let diameter = min(256, max(0, min(area.size.width, area.size.height) - 8))
             let center = Self.center(for: anchor, in: area.size, diameter: diameter)
             ZStack {
-                Color.clear.contentShape(Rectangle()).onTapGesture(perform: close)
-                    .accessibilityHidden(true)
                 ZStack {
-                    surface
+                    surface.allowsHitTesting(false)
                     switch ring {
                     case .tools:
                         ForEach(Array(tools.enumerated()), id: \.element) { index, item in
@@ -63,16 +62,26 @@ struct PencilToolWheel: View {
                         button("Brush options", symbol: "slider.horizontal.3") { inspect(.attributes) }
                             .position(slot(3, of: 4, diameter: diameter))
                     }
-                    Button {
-                        if ring == .tools { close() } else { ring = .tools }
-                    } label: {
-                        Image(systemName: ring == .tools ? "xmark" : "chevron.backward")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                            .background(FolioStyle.sheet, in: Circle())
-                            .overlay { Circle().strokeBorder(FolioStyle.line) }
+                    VStack(spacing: 5) {
+                        HStack(spacing: 2) {
+                            historyButton("Undo", symbol: "arrow.uturn.backward", action: history.undo)
+                            Divider().frame(height: 18)
+                            historyButton("Redo", symbol: "arrow.uturn.forward", action: history.redo)
+                        }
+                        .padding(.horizontal, 3)
+                        .background(FolioStyle.sheet, in: Capsule())
+                        .overlay { Capsule().strokeBorder(FolioStyle.line) }
+                        Button {
+                            if ring == .tools { close() } else { ring = .tools }
+                        } label: {
+                            Image(systemName: ring == .tools ? "xmark" : "chevron.backward")
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(FolioStyle.sheet, in: Circle())
+                                .overlay { Circle().strokeBorder(FolioStyle.line) }
+                        }
+                        .accessibilityLabel(ring == .tools ? "Close toolkit" : "Back to tools")
                     }
-                    .accessibilityLabel(ring == .tools ? "Close toolkit" : "Back to tools")
                 }
                 .frame(width: diameter, height: diameter)
                 .buttonStyle(.plain)
@@ -80,11 +89,24 @@ struct PencilToolWheel: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Pencil toolkit")
                 .accessibilityIdentifier("pencilWheel")
-                .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape, close)
                 .position(center)
             }
         }
+    }
+
+    private func historyButton(_ title: String, symbol: String, action: (() -> Void)?) -> some View {
+        Button { action?() } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(action == nil)
+        .opacity(action == nil ? 0.38 : 1)
+        .accessibilityIdentifier("wheel-" + title)
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     // Keep every target inside the editor when the tip hovers near an edge.

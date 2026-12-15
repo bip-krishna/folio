@@ -119,6 +119,11 @@ struct Editor: View {
     }
     private var nib: Binding<CGFloat> { inkPreferences.width(for: tool) }
 
+    private var pencilHistory: PencilHistory {
+        PencilHistory(undo: undoStack.isEmpty ? nil : { self.undo() },
+                      redo: redoStack.isEmpty ? nil : { self.redo() })
+    }
+
     private var pendingMath: [MathRefresh] {
         book.pages.flatMap { page in
             (page.mathLinks ?? []).filter { $0.state == .pending }.map {
@@ -175,7 +180,8 @@ struct Editor: View {
                         canvas
                             .clipped()
                             .contentShape(Rectangle())
-                            .folioPencilShortcuts(request: $pencilPalette, tool: $tool, pigment: pigment, nib: nib, penTip: inkPreferences.penTip)
+                            .folioPencilShortcuts(request: $pencilPalette, tool: $tool, pigment: pigment, nib: nib,
+                                                  penTip: inkPreferences.penTip, history: pencilHistory)
                         pageControls(compact: proxy.size.width < 365)
                             .zIndex(1)
                     }

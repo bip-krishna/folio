@@ -1,12 +1,19 @@
 import SwiftUI
 
+/// PencilKit clears its preview after every stroke. The editor owns the
+/// complete history, including typed edits, graphs and multi-section ink.
+struct PencilHistory {
+    let undo: (() -> Void)?
+    let redo: (() -> Void)?
+}
+
 extension View {
     @ViewBuilder
     func folioPencilShortcuts(request: Binding<PencilPaletteRequest?>, tool: Binding<Tool>, pigment: Binding<Pigment>,
-                              nib: Binding<CGFloat>, penTip: Binding<InkPenTip>) -> some View {
+                              nib: Binding<CGFloat>, penTip: Binding<InkPenTip>, history: PencilHistory) -> some View {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
-            modifier(PencilShortcuts(request: request, tool: tool, pigment: pigment, nib: nib, penTip: penTip))
+            modifier(PencilShortcuts(request: request, tool: tool, pigment: pigment, nib: nib, penTip: penTip, history: history))
         } else {
             self
         }
@@ -62,6 +69,7 @@ private struct PencilShortcuts: ViewModifier {
     @Binding var pigment: Pigment
     @Binding var nib: CGFloat
     @Binding var penTip: InkPenTip
+    let history: PencilHistory
     @State private var previousTool: Tool?
     private var anchor: UnitPoint { request?.anchor ?? .center }
 
@@ -77,7 +85,9 @@ private struct PencilShortcuts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(request?.kind == .tools)
+            .simultaneousGesture(request?.kind == .tools ? SpatialTapGesture().onEnded { _ in
+                if request?.kind == .tools { request = nil }
+            } : nil)
             .background {
                 PencilReceiver { preference, point in
                     switch PencilCommand(preference: preference, tool: tool, previous: previousTool) {
@@ -98,7 +108,7 @@ private struct PencilShortcuts: ViewModifier {
             .onChange(of: tool) { old, _ in previousTool = old }
             .overlay {
                 if request?.kind == .tools {
-                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: penTip,
+                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: penTip, history: history,
                                     anchor: anchor, inspect: { request = PencilPaletteRequest(kind: $0, anchor: anchor) },
                                     close: { request = nil })
                 }

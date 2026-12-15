@@ -41,6 +41,24 @@ final class PencilNavigationFlow: XCTestCase {
         capture.name = "Circular Pencil toolkit"
         capture.lifetime = .keepAlways
         add(capture)
+        let undo = app.buttons["wheel-Undo"]
+        let redo = app.buttons["wheel-Redo"]
+        XCTAssertTrue(undo.isEnabled)
+        XCTAssertFalse(redo.isEnabled)
+        undo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 0 strokes")
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertTrue(redo.isEnabled)
+        redo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
+        XCTAssertFalse(redo.isEnabled)
+        // Drawing outside the palette should reach the paper without a second squeeze.
+        let a = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.12))
+        let b = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.14))
+        a.press(forDuration: 0.1, thenDragTo: b)
+        XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        undo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
         app.buttons["wheel-Highlight"].tap()
         XCTAssertTrue(app.buttons["Highlight"].isSelected)
         openWheel()
