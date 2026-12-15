@@ -21,27 +21,36 @@ final class CloudFilesFlow: XCTestCase {
         }
     }
 
-    #if os(iOS)
     func testNotebookSyncIsOptIn() throws {
         let app = XCUIApplication()
         app.launchEnvironment["FOLIO_TEST_LIBRARY"] = UUID().uuidString
         app.launchNotebookWindow()
         let create = app.buttons["newNotebook"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
-        create.tap()
+        create.activate()
         let title = app.textFields["notebookTitle"]
-        title.tap()
-        title.typeText("Field notes")
-        app.buttons["Create"].tap()
+        title.activate()
+        title.enter("Field notes")
+        app.buttons["Create"].activate()
         XCTAssertTrue(app.buttons["Pen"].waitForExistence(timeout: 8))
         let cloud = app.descendants(matching: .any)["notebookDriveSync"].firstMatch
         try XCTSkipUnless(cloud.exists, "A Google OAuth client is needed to show the notebook sync menu.")
-        cloud.tap()
+        XCTAssertTrue(cloud.isHittable)
+        #if os(macOS)
+        let header = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        header.name = "Notebook sync control"
+        header.lifetime = .keepAlways
+        add(header)
+        #endif
+        cloud.activate()
         XCTAssertTrue(app.descendants(matching: .any)["Sync with Google Drive"].firstMatch.waitForExistence(timeout: 5))
+        #if os(macOS)
+        app.typeKey(.escape, modifierFlags: [])
+        #else
         let capture = XCTAttachment(screenshot: app.screenshot())
         capture.name = "Enable notebook sync"
         capture.lifetime = .keepAlways
         add(capture)
+        #endif
     }
-    #endif
 }

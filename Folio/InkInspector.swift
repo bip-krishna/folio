@@ -8,6 +8,7 @@ struct InkInspector: View {
     var colorsOnly = false
     var pickedColor: (() -> Void)?
     private var preferences = StrokePreferences()
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -21,31 +22,11 @@ struct InkInspector: View {
             #if os(iOS)
             if tool == .pen && !colorsOnly {
                 sectionTitle("Pen tips")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
-                    ForEach(InkPenTip.available, id: \.self) { tip in
-                        Button {
-                            penTip = tip
-                        } label: {
-                            VStack(spacing: 2) {
-                                FolioIcon(tip.symbol, size: 24)
-                                Text(tip.title).font(.system(.caption, design: .rounded).weight(.medium))
-                                    .lineLimit(1).minimumScaleFactor(0.76)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .folioRelief(RoundedRectangle(cornerRadius: 12),
-                                         color: tip == penTip ? FolioStyle.blush : FolioStyle.cream,
-                                         selected: tip == penTip)
-                            .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(tip.title)
-                        .accessibilityIdentifier("inkTip-" + tip.rawValue)
-                        .accessibilityAddTraits(tip == penTip ? .isSelected : [])
-                    }
-                }
+                penTips
                 if penTip == .calligraphy {
                     HStack {
-                        Image(systemName: "rectangle.fill")
-                            .resizable().frame(width: 23, height: 5)
+                        RoundedRectangle(cornerRadius: 1.5).fill(FolioStyle.ink.gradient)
+                            .frame(width: 23, height: 5)
                             .rotationEffect(.degrees(preferences.angle))
                             .accessibilityHidden(true)
                         Slider(value: preferences.$angle, in: -90...90, step: 1) { Text("Nib angle") }
@@ -122,6 +103,37 @@ struct InkInspector: View {
         }
         .font(.system(.subheadline, design: .rounded))
         .buttonStyle(.plain)
+    }
+
+    private var penTips: some View {
+        let tips = InkPenTip.available
+        // Keep the longer names on the wider second row. Older systems
+        // offer six tips, which fit in two equal rows.
+        let columns = textSize.isAccessibilitySize ? 1 : textSize > .xLarge ? 2 : (tips.count + 1) / 2
+        return VStack(spacing: 5) {
+            ForEach(Array(stride(from: 0, to: tips.count, by: columns)), id: \.self) { start in
+                HStack(spacing: 5) {
+                    ForEach(tips.dropFirst(start).prefix(columns), id: \.self) { tip in
+                        Button { penTip = tip } label: {
+                            VStack(spacing: 2) {
+                                FolioIcon(tip.symbol, size: 25)
+                                Text(tip.title).font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
+                            }
+                            .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .folioRelief(RoundedRectangle(cornerRadius: 12),
+                                         color: tip == penTip ? FolioStyle.blush : FolioStyle.cream,
+                                         selected: tip == penTip)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(tip.title)
+                        .accessibilityIdentifier("inkTip-" + tip.rawValue)
+                        .accessibilityAddTraits(tip == penTip ? .isSelected : [])
+                    }
+                }
+            }
+        }
     }
 
     private var smoothingMenu: some View {

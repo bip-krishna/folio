@@ -171,10 +171,12 @@ struct EditorToolPill: View {
                 }
                 .disabled(isPDF)
             } label: {
-                FolioIcon("slider.horizontal.3", size: 24)
+                Label { Text("Page settings") } icon: { FolioIcon("slider.horizontal.3", size: 24) }
+                    .labelStyle(.iconOnly)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Page settings")
             .help("Paper and zoom")
         }

@@ -115,7 +115,8 @@ struct DriveShelf: View {
                         }
                     }
                 } label: {
-                    FolioIcon("ellipsis", size: 17).frame(width: 42, height: 42)
+                    Label { Text("Google Drive connection") } icon: { FolioIcon("ellipsis", size: 17) }
+                        .labelStyle(.iconOnly).frame(width: 42, height: 42)
                         .folioGlass(Circle(), interactive: true).contentShape(Circle())
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
@@ -154,7 +155,7 @@ struct DriveShelf: View {
                             Task { await activateNotebook(file, asCopy: true) }
                         }
                     } label: {
-                        FolioIcon("ellipsis", size: 17).frame(width: 44, height: 44).contentShape(Rectangle())
+                        optionsLabel(for: file.title)
                     }
                     .buttonStyle(.plain).menuStyle(.button).menuIndicator(.hidden)
                     .accessibilityLabel("Options for \(file.title)")
@@ -200,13 +201,19 @@ struct DriveShelf: View {
                 Menu {
                     Button("Import a copy") { Task { await activate(file, asCopy: true) } }
                 } label: {
-                    FolioIcon("ellipsis", size: 17).frame(width: 44, height: 44).contentShape(Rectangle())
+                    optionsLabel(for: file.name)
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
                 .disabled(busy)
                 .accessibilityLabel("Options for \(file.name)")
             }
         }
+    }
+
+    private func optionsLabel(for name: String) -> some View {
+        Label { Text("Options for \(name)") } icon: { FolioIcon("ellipsis", size: 17) }
+            .labelStyle(.iconOnly)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     private func activate(_ file: DrivePDF, asCopy: Bool) async {

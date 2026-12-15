@@ -30,9 +30,8 @@ struct FolioIcon: View {
             }
         }
         .frame(width: side, height: side)
+        .contentShape(Rectangle())
         .shadow(color: FolioStyle.ink.opacity(0.21), radius: side * 0.035, x: 0, y: side * 0.055)
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
     }
 
     private var symbol: some View {

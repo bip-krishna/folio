@@ -57,10 +57,13 @@ struct DriveNotebookButton: View {
                 Text("Saves an editable copy in My Drive → Folio Notebooks.")
             }
         } label: {
-            FolioIcon(link == nil ? "cloud" : symbol, size: 25)
-                .frame(width: 44, height: 40)
-                .folioGlass(Capsule(), tint: link == nil ? nil : FolioStyle.mint, interactive: true)
-                .contentShape(Capsule())
+            Label { Text("Notebook Google Drive sync") } icon: {
+                FolioIcon(link == nil ? "cloud" : symbol, size: 25)
+            }
+            .labelStyle(.iconOnly)
+            .frame(width: 44, height: 40)
+            .folioGlass(Capsule(), tint: link == nil ? nil : FolioStyle.mint, interactive: true)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .menuStyle(.button)
