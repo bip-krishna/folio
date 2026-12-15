@@ -22,6 +22,7 @@ struct EditorToolPill: View {
             ViewThatFits(in: .horizontal) {
                 row(labelled: true).fixedSize(horizontal: true, vertical: false)
                 row(labelled: false).fixedSize(horizontal: true, vertical: false)
+                row(labelled: false, compact: true)
                 ScrollView(.horizontal) { row(labelled: false) }
                     .scrollIndicators(.hidden)
             }
@@ -65,7 +66,7 @@ struct EditorToolPill: View {
         #endif
     }
 
-    private func row(labelled: Bool) -> some View {
+    private func row(labelled: Bool, compact: Bool = false) -> some View {
         HStack(spacing: 0) {
             ForEach(Tool.allCases, id: \.self) { item in
                 let title = item.rawValue.capitalized
@@ -87,7 +88,7 @@ struct EditorToolPill: View {
                         }
                     }
                     .padding(.horizontal, labelled ? 12 : 0)
-                    .frame(minWidth: 38, minHeight: 36)
+                    .frame(minWidth: compact ? 34 : 38, minHeight: 36)
                     .background {
                         if selected {
                             Capsule()
@@ -95,11 +96,11 @@ struct EditorToolPill: View {
                                 .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.65), lineWidth: 1) }
                         }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: compact ? 36 : 44, maxWidth: compact ? .infinity : nil, minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(title)
-                .accessibilityHint(selected && item.isInkTool ? "Opens brush options" : "")
+                .accessibilityHint(item == .magic ? "Circle a table, shape or note" : selected && item.isInkTool ? "Opens brush options" : "")
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .help(title)
             }
@@ -107,7 +108,7 @@ struct EditorToolPill: View {
             Capsule()
                 .fill(FolioStyle.ink.opacity(0.22))
                 .frame(width: 1, height: 20)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, compact ? 1 : 4)
                 .accessibilityHidden(true)
 
             if tool.isInkTool {
@@ -221,6 +222,7 @@ extension Tool {
         case .erase: FolioStyle.mint
         case .text: FolioStyle.lavender
         case .lasso: FolioStyle.sky
+        case .magic: FolioStyle.lavender
         }
     }
 }

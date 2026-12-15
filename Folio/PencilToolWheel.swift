@@ -14,7 +14,7 @@ struct PencilToolWheel: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
     private enum Ring { case tools, colors, widths }
-    private let tools: [Tool] = [.pen, .highlight, .erase, .lasso, .text, .hand]
+    private let tools: [Tool] = [.pen, .highlight, .erase, .lasso, .magic, .text, .hand]
     private var brush: Tool { tool.isInkTool ? tool : .pen }
 
     var body: some View {
@@ -34,12 +34,12 @@ struct PencilToolWheel: View {
                                 tool = item
                                 close()
                             }
-                            .position(slot(index, of: 8, diameter: diameter))
+                            .position(slot(index, of: tools.count + 2, diameter: diameter))
                         }
                         button("Stroke width", symbol: "lineweight") { ring = .widths }
-                            .position(slot(6, of: 8, diameter: diameter))
+                            .position(slot(tools.count, of: tools.count + 2, diameter: diameter))
                         button("Ink color", symbol: "paintpalette", swatch: pigment) { ring = .colors }
-                            .position(slot(7, of: 8, diameter: diameter))
+                            .position(slot(tools.count + 1, of: tools.count + 2, diameter: diameter))
                     case .colors:
                         let choices = brush.quickColors
                         ForEach(Array(choices.enumerated()), id: \.element) { index, color in

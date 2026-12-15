@@ -3,7 +3,7 @@ import CoreText
 import PencilKit
 
 enum Tool: String, CaseIterable {
-    case hand, pen, highlight, erase, lasso, text
+    case hand, pen, highlight, erase, lasso, text, magic = "Magic Pen"
     var symbol: String {
         switch self {
         case .hand: "hand.raised"
@@ -12,6 +12,7 @@ enum Tool: String, CaseIterable {
         case .erase: "eraser"
         case .lasso: "lasso"
         case .text: "textformat"
+        case .magic: "wand.and.stars"
         }
     }
 }

@@ -57,6 +57,19 @@ final class PencilNavigationFlow: XCTestCase {
         XCTAssertTrue(app.buttons["inkWidth-broad"].isSelected)
         app.buttons["Done"].tap()
         XCTAssertFalse(app.buttons["wheel-Pen"].exists)
+        openWheel()
+        app.buttons["wheel-Magic Pen"].tap()
+        XCTAssertTrue(app.buttons["Magic Pen"].isSelected)
+        XCTAssertTrue(app.descendants(matching: .any)["magicCanvas"].firstMatch.waitForExistence(timeout: 5))
+        let pen = app.buttons["Pen"]
+        pen.tap()
+        if !paper.waitForExistence(timeout: 5) {
+            add(XCTAttachment(screenshot: app.screenshot()))
+            add(XCTAttachment(string: app.debugDescription))
+            XCTFail("The drawing surface should return when switching back to Pen")
+            return
+        }
+        XCTAssertTrue(pen.isSelected)
         XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
     }
 
@@ -183,6 +196,19 @@ final class PencilNavigationFlow: XCTestCase {
         app.buttons["Redo"].tap()
         XCTAssertEqual(first.label, "Drawing surface, 1 stroke")
         XCTAssertEqual(second.label, "Drawing surface, 1 stroke")
+        app.buttons["Magic Pen"].tap()
+        let corner = app.coordinate(withNormalizedOffset: CGVector(dx: seam - 0.16, dy: 0.48))
+        let opposite = app.coordinate(withNormalizedOffset: CGVector(dx: seam + 0.16, dy: 0.68))
+        corner.press(forDuration: 0.1, thenDragTo: opposite)
+        XCTAssertTrue(app.buttons["magicApply"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["magicResult"].label, "Straight line")
+        app.buttons["magicApply"].tap()
+        XCTAssertEqual(first.label, "Drawing surface, 1 stroke")
+        XCTAssertEqual(second.label, "Drawing surface, 1 stroke")
+        app.buttons["Undo"].tap()
+        XCTAssertEqual(first.label, "Drawing surface, 1 stroke")
+        XCTAssertEqual(second.label, "Drawing surface, 1 stroke")
+        app.buttons["Redo"].tap()
         app.buttons["Erase"].tap()
         let wipeStart = app.coordinate(withNormalizedOffset: CGVector(dx: seam + 0.06, dy: 0.53))
         let wipeEnd = app.coordinate(withNormalizedOffset: CGVector(dx: seam + 0.06, dy: 0.61))
