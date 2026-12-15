@@ -282,7 +282,7 @@ struct Editor: View {
 
     private var pageRail: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(scrollMode == .endless || scrollMode == .canvas ? "Sections" : "Pages")
                         .font(FolioStyle.display(22))
@@ -322,9 +322,11 @@ struct Editor: View {
             #else
             let placement = "Tap the page to type or edit text."
             #endif
-            let full = scrollMode == .endless
-                ? "This text block is full. Scroll down to continue typing."
-                : "This text fills the available space. Add a page to continue."
+            let full = switch scrollMode {
+            case .canvas: "This block is full. Move to a blank area to keep typing."
+            case .endless: "This text block is full. Scroll down to continue typing."
+            default: "This text fills the available space. Add a page to continue."
+            }
             Text(textIsFull ? full : (activeText == nil ? placement : "Editing text on page"))
             Spacer(minLength: 0)
             if activeText != nil {
@@ -535,15 +537,19 @@ struct Editor: View {
                                                   width: viewport.width / scale, height: viewport.height / scale), tileSize: size)
         } action: { geometry in
             let window = geometry.window
-            let indices = canvasIndices
-            canvasWindow = window
             if pageZoomPreview.transform.isIdentity, canvasCapture?.bounds != geometry.captureBounds {
                 canvasCapture = CanvasCapture(bounds: geometry.captureBounds)
             }
-            canvasDrafts.append(contentsOf: window.tiles.filter { indices[$0] == nil }.map { Leaf(stock: .dots, canvasTile: $0) })
+            guard scrollMode == .canvas, window != canvasWindow || canvasDrafts.isEmpty else { return }
+            let positions = CanvasTile.positions(for: book.pages)
+            if window.minimum != canvasWindow.minimum || window.maximum != canvasWindow.maximum || canvasDrafts.isEmpty {
+                canvasDrafts = window.drafts(reusing: canvasDrafts, occupied: Set(positions), typingOn: textPage,
+                                              stock: book.pages.first?.stock == .midnight ? .midnight : .dots)
+            }
+            canvasWindow = window
             if let id = pageJump, let index = sheetIndex(id: id) {
                 pageIndex = index
-            } else if let index = indices[window.focus] {
+            } else if let index = positions.firstIndex(of: window.focus) {
                 pageIndex = index
             } else if let offset = canvasDrafts.firstIndex(where: { $0.canvasTile == window.focus }) {
                 pageIndex = book.pages.count + offset

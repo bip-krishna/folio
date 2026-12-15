@@ -69,6 +69,21 @@ struct CanvasWindow: Equatable {
             (minimum.column...maximum.column).map { CanvasTile(column: $0, row: row) }
         }
     }
+
+    // Blank sections are placeholders. Preserve overlapping views and the
+    // current text insertion point without retaining the user's entire route.
+    func drafts(reusing previous: [Leaf], occupied: Set<CanvasTile>, typingOn: UUID?, stock: Stock) -> [Leaf] {
+        let visible = tiles
+        var needed = Set(visible).subtracting(occupied)
+        var drafts = previous.filter { leaf in
+            guard let tile = leaf.canvasTile, !occupied.contains(tile) else { return false }
+            return needed.remove(tile) != nil || leaf.id == typingOn
+        }
+        for tile in visible where needed.contains(tile) {
+            drafts.append(Leaf(stock: stock, canvasTile: tile))
+        }
+        return drafts
+    }
 }
 
 struct CanvasViewport: Equatable {
@@ -120,9 +135,20 @@ extension Mark {
         let padding = max(width, pencilDrawing?.strokes.first?.path.first.map { max($0.size.width, $0.size.height) } ?? 0)
         let target = tile.insetBy(dx: -padding, dy: -padding)
         if points.contains(where: target.contains) { return true }
+        // A long diagonal's bounding box can cover several untouched tiles.
+        // Clip the segment's parameter interval against both pairs of edges.
         return zip(points, points.dropFirst()).contains { start, end in
-            let span = CGRect(origin: start, size: .zero).union(CGRect(origin: end, size: .zero))
-            return target.intersects(span.insetBy(dx: -0.01, dy: -0.01))
+            var enter: CGFloat = 0, leave: CGFloat = 1
+            func clips(_ a: CGFloat, _ b: CGFloat, low: CGFloat, high: CGFloat) -> Bool {
+                guard a != b else { return a >= low && a <= high }
+                let first = (low - a) / (b - a)
+                let last = (high - a) / (b - a)
+                enter = max(enter, min(first, last))
+                leave = min(leave, max(first, last))
+                return enter <= leave
+            }
+            return clips(start.x, end.x, low: target.minX, high: target.maxX)
+                && clips(start.y, end.y, low: target.minY, high: target.maxY)
         }
     }
 }
