@@ -48,7 +48,13 @@ final class BrushFlow: XCTestCase {
         func assertCount(_ n: Int, file: StaticString = #filePath, line: UInt = #line) {
             let expected = "Drawing surface, \(n) \(n == 1 ? "stroke" : "strokes")"
             let predicate = NSPredicate(format: "label == %@", expected)
-            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: canvas)], timeout: 7), .completed, file: file, line: line)
+            let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: canvas)], timeout: 7)
+            if result != .completed {
+                #if os(iOS)
+                add(XCTAttachment(screenshot: app.screenshot()))
+                #endif
+                XCTFail("Expected \(expected), got \(canvas.exists ? canvas.label : "no canvas")", file: file, line: line)
+            }
         }
         stroke(0.26, 0.30, 0.33, 0.18)
         stroke(0.33, 0.18, 0.40, 0.30)
@@ -74,6 +80,7 @@ final class BrushFlow: XCTestCase {
         let delete = app.buttons["Delete selected ink"]
         XCTAssertTrue(delete.waitForExistence(timeout: 6))
         delete.activate()
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 4))
         app.buttons["Pen"].activate()
         assertCount(3)
         app.buttons["Undo"].activate()

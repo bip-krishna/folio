@@ -265,8 +265,10 @@ private struct PencilPaletteView: View {
                 if colorsOnly { dismiss() }
             })
             if colorsOnly {
-                Button("Width and line style", systemImage: "slider.horizontal.3") { showAttributes = true }
-                    .frame(minHeight: 44)
+                Button { showAttributes = true } label: {
+                    Label { Text("Width and line style") } icon: { FolioIcon("slider.horizontal.3") }
+                }
+                .frame(minHeight: 44)
             }
         }
         .font(.system(.subheadline, design: .rounded))

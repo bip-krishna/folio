@@ -14,11 +14,10 @@ struct EditorToolPill: View {
     @Binding var pencilPalette: PencilPaletteRequest?
     @Binding var automaticMath: Bool
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var showsInspector = false
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ViewThatFits(in: .horizontal) {
                 row(labelled: true).fixedSize(horizontal: true, vertical: false)
                 row(labelled: false).fixedSize(horizontal: true, vertical: false)
@@ -28,13 +27,14 @@ struct EditorToolPill: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .modifier(PillSurface(opaque: reduceTransparency))
+            .folioGlass(Capsule())
             .padding(.horizontal, 8)
 
             if offersQuickStrip && tool.isInkTool {
                 QuickInkStrip(tool: tool, penTip: penTip, pigment: $pigment, nib: $nib)
             }
         }
+        .folioGlassGroup()
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .popover(isPresented: $showsInspector, arrowEdge: .top) {
@@ -79,21 +79,18 @@ struct EditorToolPill: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: item.symbol(for: penTip))
-                            .font(.system(size: 17, weight: selected ? .semibold : .medium))
+                        FolioIcon(item.symbol(for: penTip), size: compact ? 25 : 28)
                         if labelled {
                             Text(title)
                                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
                                 .lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, labelled ? 12 : 0)
-                    .frame(minWidth: compact ? 34 : 38, minHeight: 36)
+                    .padding(.horizontal, labelled ? 9 : 0)
+                    .frame(minWidth: compact ? 34 : 40, minHeight: 40)
                     .background {
                         if selected {
-                            Capsule()
-                                .fill(item.selectionTint)
-                                .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.65), lineWidth: 1) }
+                            Color.clear.folioRelief(Capsule(), color: item.selectionTint, selected: true)
                         }
                     }
                     .frame(minWidth: compact ? 36 : 44, maxWidth: compact ? .infinity : nil, minHeight: 44)
@@ -114,15 +111,11 @@ struct EditorToolPill: View {
             if tool.isInkTool {
                 Button { showsInspector = true } label: {
                     HStack(spacing: 4) {
-                        Circle()
-                            .fill(Color(cgColor: pigment.color))
-                            .overlay { Circle().strokeBorder(FolioStyle.ink.opacity(0.4), lineWidth: 1) }
-                            .frame(width: labelled ? 16 : 12, height: labelled ? 16 : 12)
+                        InkDrop(color: pigment, diameter: labelled ? 18 : 14)
                         Text(inkWidthLabel(nib))
                             .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit()
                         if labelled {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
+                            FolioIcon("chevron.down", size: 9)
                         }
                     }
                     .fixedSize(horizontal: true, vertical: false)
@@ -141,8 +134,7 @@ struct EditorToolPill: View {
                 Button {
                     pencilPalette = PencilPaletteRequest(kind: .tools, anchor: .center)
                 } label: {
-                    Image(systemName: "circle.hexagongrid")
-                        .font(.system(size: 17, weight: .medium))
+                    FolioIcon("circle.hexagongrid", size: 26)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -179,8 +171,7 @@ struct EditorToolPill: View {
                 }
                 .disabled(isPDF)
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 17, weight: .medium))
+                FolioIcon("slider.horizontal.3", size: 24)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -190,26 +181,7 @@ struct EditorToolPill: View {
         .foregroundStyle(FolioStyle.ink)
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-    }
-}
-
-private struct PillSurface: ViewModifier {
-    let opaque: Bool
-
-    func body(content: Content) -> some View {
-        if opaque {
-            content
-                .background(FolioStyle.sheet, in: Capsule())
-                .overlay { Capsule().strokeBorder(FolioStyle.line) }
-        } else if #available(iOS 26, macOS 26, *) {
-            content.glassEffect(.regular, in: .capsule)
-        } else {
-            content
-                .background(.regularMaterial, in: Capsule())
-                .overlay { Capsule().strokeBorder(FolioStyle.line) }
-                .shadow(color: FolioStyle.ink.opacity(0.12), radius: 4, y: 2)
-        }
+        .buttonStyle(FolioPress())
     }
 }
 

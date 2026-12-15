@@ -172,8 +172,7 @@ struct Editor: View {
                 titleBand(wide: wide)
                 HStack(spacing: 0) {
                     if wide {
-                        pageRail.frame(width: 144)
-                        Rectangle().fill(FolioStyle.line).frame(width: 1)
+                        pageRail.frame(width: 145)
                     }
                     VStack(spacing: 0) {
                         if let link = book.link { LinkedPDFBar(id: book.id, link: link) }
@@ -189,7 +188,7 @@ struct Editor: View {
             }
         }
         .foregroundStyle(FolioStyle.ink)
-        .background(FolioStyle.cream)
+        .background { FolioBackdrop(grid: 16) }
         .navigationTitle("Folio")
         .navigationBarBackButtonHidden(true)
         #if os(iOS)
@@ -247,20 +246,24 @@ struct Editor: View {
         HStack(spacing: 8) {
             Button { dismiss() } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.backward")
+                    FolioIcon("chevron.backward", size: 16)
                     if wide { Text("Notebooks") }
-                }.padding(.horizontal, 12).frame(minWidth: 42, minHeight: 36)
+                }.padding(.horizontal, 12).frame(minWidth: 44, minHeight: 40)
+                    .folioGlass(Capsule(), interactive: true)
             }
             .accessibilityLabel("Notebooks")
             .help("Back to notebooks")
-            .buttonStyle(EditorPaperButton(color: FolioStyle.sheet))
+            .buttonStyle(FolioPress())
             .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 0)
             Text(book.title)
                 .font(FolioStyle.display(wide ? 25 : 21))
                 .lineLimit(1).truncationMode(.tail)
                 .padding(.horizontal, 20).padding(.vertical, 5)
-                .background { FolioTape().fill(book.cover.tint).rotationEffect(.degrees(-1.5)) }
+                .background {
+                    FolioTape().fill(book.cover.tint.gradient).rotationEffect(.degrees(-1.5))
+                        .shadow(color: FolioStyle.ink.opacity(0.12), radius: 1.5, y: 1.5)
+                }
                 .accessibilityAddTraits(.isHeader)
                 .layoutPriority(1)
             Spacer(minLength: 0)
@@ -278,18 +281,18 @@ struct Editor: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "square.and.arrow.up")
+                    FolioIcon("square.and.arrow.up", size: 19)
                     if wide { Text("Export PDF") }
-                }.padding(.horizontal, 12).frame(minWidth: 42, minHeight: 36)
+                }.padding(.horizontal, 12).frame(minWidth: 44, minHeight: 40)
+                    .folioGlass(Capsule(), interactive: true)
             }.disabled(exporting).accessibilityLabel("Export PDF").help("Export PDF")
-                .buttonStyle(EditorPaperButton(color: FolioStyle.sheet))
+                .buttonStyle(FolioPress())
                 .fixedSize(horizontal: true, vertical: false)
                 .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         .font(.system(.subheadline, design: .rounded).weight(.semibold))
-        .padding(.horizontal, wide ? 22 : 12).padding(.vertical, 8)
-        .background(FolioStyle.cream.overlay { FolioGrid(spacing: 12) })
-        .overlay(alignment: .bottom) { Rectangle().fill(FolioStyle.line).frame(height: 1) }
+        .folioGlassGroup()
+        .padding(.horizontal, wide ? 18 : 12).padding(.vertical, 6)
     }
 
     private var pageRail: some View {
@@ -301,7 +304,7 @@ struct Editor: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer()
-                    Image(systemName: "rectangle.stack").font(.callout)
+                    FolioIcon("rectangle.stack", size: 23)
                 }.padding(.horizontal, 4)
                 ForEach(0..<book.pages.count, id: \.self) { index in
                     let leaf = book.pages[index]
@@ -311,24 +314,26 @@ struct Editor: View {
                             PagePreview(page: leaf, source: leaf.pdfPage.flatMap { source?.page(at: $0) }, thumbnail: true)
                                 .frame(width: 74, height: 90)
                             HStack(spacing: 5) {
-                                if selected { Image(systemName: "bookmark.fill").font(.caption2) }
+                                if selected { FolioIcon("bookmark.fill", size: 13) }
                                 Text("Page \(index + 1)").font(.system(.caption, design: .rounded).weight(.semibold))
                             }
                         }
                         .padding(.vertical, 10).frame(maxWidth: .infinity)
-                        .background(selected ? FolioStyle.butter : FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 9))
-                        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? FolioStyle.ink : FolioStyle.line, lineWidth: selected ? 1.3 : 1) }
-                    }.buttonStyle(.plain).accessibilityLabel("Page \(index + 1)")
+                        .folioRelief(RoundedRectangle(cornerRadius: 13),
+                                     color: selected ? FolioStyle.butter : FolioStyle.sheet, selected: selected)
+                    }.buttonStyle(FolioPress()).accessibilityLabel("Page \(index + 1)")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-            }.padding(14)
+            }.padding(11)
         }
-        .background(FolioStyle.cream)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .folioGlass(RoundedRectangle(cornerRadius: 22))
+        .padding(.leading, 11).padding(.trailing, 4).padding(.vertical, 7)
     }
 
     private var textInstructions: some View {
         HStack(spacing: 8) {
-            Image(systemName: "text.cursor").accessibilityHidden(true)
+            FolioIcon("text.cursor", size: 16)
             #if os(macOS)
             let placement = "Click the page to type or edit text."
             #else
@@ -351,7 +356,8 @@ struct Editor: View {
         }
         .font(.system(.caption, design: .rounded))
         .padding(.horizontal, 14).frame(minHeight: 32)
-        .background(FolioStyle.lavender.opacity(0.5))
+        .folioGlass(Capsule(), tint: FolioStyle.lavender)
+        .padding(.horizontal, 8).padding(.bottom, 5)
     }
 
     private func pageControls(compact: Bool) -> some View {
@@ -361,52 +367,52 @@ struct Editor: View {
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .padding(.horizontal, 12)
                     .frame(height: 34)
-                    .background(FolioStyle.sheet, in: Capsule())
-                    .overlay { Capsule().strokeBorder(FolioStyle.line) }
+                    .folioGlass(Capsule())
             } else {
                 pageStepper
             }
             Spacer(minLength: 4)
-            Button { undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 35, height: 40) }
-                .disabled(undoStack.isEmpty).keyboardShortcut("z").accessibilityLabel("Undo").help("Undo")
-            Button { redo() } label: { Image(systemName: "arrow.uturn.forward").frame(width: 35, height: 40) }
-                .disabled(redoStack.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).accessibilityLabel("Redo").help("Redo")
+            HStack(spacing: 0) {
+                Button { undo() } label: { FolioIcon("arrow.uturn.backward", size: 25).frame(width: 40, height: 40) }
+                    .disabled(undoStack.isEmpty).keyboardShortcut("z").accessibilityLabel("Undo").help("Undo")
+                Button { redo() } label: { FolioIcon("arrow.uturn.forward", size: 25).frame(width: 40, height: 40) }
+                    .disabled(redoStack.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).accessibilityLabel("Redo").help("Redo")
+            }
+            .padding(.horizontal, 2).folioGlass(Capsule())
             Spacer(minLength: 4)
             if scrollMode != .endless && scrollMode != .canvas {
                 Button { appendPage() } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "plus")
+                        FolioIcon("plus", size: 14)
                         if !compact { Text("Add page") }
-                    }.padding(.horizontal, 12).frame(minWidth: 42, minHeight: 34)
+                    }.padding(.horizontal, 12).frame(minWidth: 42, minHeight: 40)
+                        .folioGlass(Capsule(), tint: FolioStyle.mint, interactive: true)
                 }
                 .accessibilityLabel("Add page")
-                .buttonStyle(EditorPaperButton(color: FolioStyle.mint))
                 .keyboardShortcut("n", modifiers: [.command, .option])
             } else {
                 Spacer(minLength: 42)
             }
         }
         .font(.system(.subheadline, design: .rounded).weight(.semibold))
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
+        .folioGlassGroup()
         .padding(.horizontal, 12).padding(.vertical, 4)
-        .background(FolioStyle.cream)
-        .overlay(alignment: .top) { Rectangle().fill(FolioStyle.line).frame(height: 1) }
     }
 
     private var pageStepper: some View {
         HStack(spacing: 0) {
             Button { select(pageIndex - 1) } label: {
-                Image(systemName: "chevron.left").frame(width: 31, height: 34)
+                FolioIcon("chevron.left", size: 14).frame(width: 32, height: 40)
             }.disabled(pageIndex == 0).accessibilityLabel("Previous page").help("Previous page")
             Text("Page \(pageIndex + 1) of \(sheetCount)")
                 .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit()
                 .lineLimit(1)
             Button { select(pageIndex + 1) } label: {
-                Image(systemName: "chevron.right").frame(width: 31, height: 34)
+                FolioIcon("chevron.right", size: 14).frame(width: 32, height: 40)
             }.disabled(pageIndex + 1 >= sheetCount).accessibilityLabel("Next page").help("Next page")
         }
-        .background(FolioStyle.sheet, in: Capsule())
-        .overlay { Capsule().strokeBorder(FolioStyle.line) }
+        .folioGlass(Capsule())
     }
 
     private var paperStock: Binding<Stock> {
@@ -512,7 +518,6 @@ struct Editor: View {
                         }
                     }
                 }
-                .background(FolioStyle.cream.overlay { FolioGrid() })
             }
         }
     }
@@ -789,10 +794,8 @@ struct Editor: View {
                     }
                     #endif
                     Button { inspect(link, on: leaf) } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(FolioStyle.ink)
-                            .padding(6).background(FolioStyle.mint, in: Circle())
+                        FolioIcon("arrow.up.left.and.arrow.down.right", size: 14)
+                            .padding(7).folioGlass(Circle(), tint: FolioStyle.mint, interactive: true)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
@@ -810,8 +813,8 @@ struct Editor: View {
                     mathReview = MathPrompt(pageID: leaf.id, row: row, input: link.expression, needsReview: true, linkedRevision: link.revision, alternatives: link.recognitionAlternatives ?? [])
                 }
             } label: {
-                Label("Review math", systemImage: "pencil")
-                    .font(.caption).padding(8).background(FolioStyle.mint, in: Capsule())
+                Label { Text("Review math") } icon: { FolioIcon("pencil", size: 15) }
+                    .font(.caption).padding(8).folioGlass(Capsule(), tint: FolioStyle.mint)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Review edited equation")
@@ -1070,7 +1073,7 @@ struct Editor: View {
         return HStack(spacing: 9) {
             if prompt.needsReview || math == nil {
                 Button { mathReview = prompt } label: {
-                    Label("Review math", systemImage: "equal.circle")
+                    Label { Text("Review math") } icon: { FolioIcon("equal.circle", size: 16) }
                 }
                 .accessibilityHint("Read as \(prompt.input)")
                 .accessibilityIdentifier("insertHandwrittenMath")
@@ -1079,7 +1082,8 @@ struct Editor: View {
                     Button {
                         if !insertMath(.answer(input: prompt.input), for: prompt) { mathReview = prompt }
                     } label: {
-                        Label(math.isEquation ? answer : prompt.preview(answer: answer), systemImage: "equal.circle")
+                        Label { Text(math.isEquation ? answer : prompt.preview(answer: answer)) }
+                            icon: { FolioIcon("equal.circle", size: 16) }
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .frame(maxWidth: 123)
@@ -1092,7 +1096,7 @@ struct Editor: View {
                     Button {
                         if !insertMath(.plot(input: prompt.input, limit: 10), for: prompt) { mathReview = prompt }
                     } label: {
-                        Label("Plot", systemImage: "chart.xyaxis.line")
+                        Label { Text("Plot") } icon: { FolioIcon("chart.xyaxis.line", size: 16) }
                     }
                     .accessibilityLabel("Plot equation on page")
                     .accessibilityHint("Read as \(prompt.input)")
@@ -1101,8 +1105,8 @@ struct Editor: View {
                 Button {
                     mathReview = prompt
                 } label: {
-                    Image(systemName: "pencil")
-                        .padding(.horizontal, 5)
+                    FolioIcon("pencil", size: 20)
+                        .padding(.horizontal, 5).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Review recognized expression")
                 .accessibilityIdentifier("reviewHandwrittenMath")
@@ -1113,8 +1117,7 @@ struct Editor: View {
         .padding(.horizontal, 9)
         .frame(minHeight: 40)
         .foregroundStyle(FolioStyle.ink)
-        .background(FolioStyle.mint, in: Capsule())
-        .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.35)) }
+        .folioGlass(Capsule(), tint: FolioStyle.mint)
         .fixedSize()
         .offset(x: fitsRight ? edge + 8 : max(4, min(prompt.row.bounds.minX * scale, size.width - 232)),
                 y: max(4, min(size.height - 44, (fitsRight ? prompt.row.bounds.midY * scale - 20 : prompt.row.bounds.maxY * scale + 5))))
@@ -1258,34 +1261,41 @@ struct Editor: View {
     }
 
     private var selectionControls: some View {
-        HStack {
+        HStack(spacing: 0) {
             if selectedInk.isEmpty {
                 Text("Circle or tap handwriting to select it.")
             } else {
                 Text("\(selectedInk.count) selected")
-                Spacer()
+                Spacer(minLength: 2)
                 if solvingSelection {
                     ProgressView().controlSize(.small).accessibilityLabel("Reading handwriting")
                 } else {
-                    Button("Solve") {
-                        solveSelection()
-                    }.accessibilityLabel("Solve selected handwriting").accessibilityIdentifier("solveMath")
+                    Button(action: solveSelection) { selectionAction("Solve") }
+                        .accessibilityLabel("Solve selected handwriting").accessibilityIdentifier("solveMath")
                 }
-                Button("Deselect") { clearSelection(); cancelMath() }
-                Button("Delete", role: .destructive) {
+                Button { clearSelection(); cancelMath() } label: { selectionAction("Deselect") }
+                Button(role: .destructive) {
                     guard let index = sheetIndex(id: selectionPage) else { return }
                     var next = sheet(at: index)
                     next.ink?.removeAll { selectedInk.contains($0.id) }
                     clearSelection()
                     cancelMath()
                     commitInk(next, at: index)
+                } label: {
+                    selectionAction("Delete").foregroundStyle(Color(red: 0.63, green: 0.12, blue: 0.21))
                 }
                 .accessibilityLabel("Delete selected ink")
             }
         }
-        .font(.system(.caption, design: .rounded).weight(.medium))
-        .padding(.horizontal, 12).frame(minHeight: 32)
-        .background(FolioStyle.sky.opacity(0.7), in: Capsule())
+        .buttonStyle(FolioPress())
+        .font(.system(.caption, design: .rounded).weight(.semibold))
+        .padding(.horizontal, 14).frame(maxWidth: 460, minHeight: 44)
+        .folioGlass(Capsule(), tint: FolioStyle.sky)
+        .padding(.horizontal, 8).padding(.bottom, 5)
+    }
+
+    private func selectionAction(_ title: LocalizedStringKey) -> some View {
+        Text(title).padding(.horizontal, 7).frame(minWidth: 44, minHeight: 44)
     }
 
     private func moveSelection(_ offset: CGSize) {
@@ -1466,17 +1476,5 @@ private struct DrawingSurface: ViewModifier {
             .accessibilityLabel("Drawing surface, \(page.ink?.count ?? 0) \(page.ink?.count == 1 ? "stroke" : "strokes")")
             .accessibilityIdentifier(number.map { "pageCanvas-\($0)" } ?? "pageCanvas")
             .accessibilityValue(([paper] + results).joined(separator: ". "))
-    }
-}
-
-private struct EditorPaperButton: ButtonStyle {
-    let color: Color
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(color, in: Capsule())
-            .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.55), lineWidth: 1) }
-            .contentShape(Capsule())
-            .shadow(color: FolioStyle.ink.opacity(configuration.isPressed ? 0 : 0.14), radius: 0, y: 1.5)
-            .offset(y: configuration.isPressed ? 1 : 0)
     }
 }

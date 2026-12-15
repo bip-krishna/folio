@@ -56,7 +56,8 @@ final class PencilNavigationFlow: XCTestCase {
         let a = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.12))
         let b = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.14))
         a.press(forDuration: 0.1, thenDragTo: b)
-        XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        XCTAssertTrue(paper.wait(for: \.label, toEqual: "Drawing surface, 2 strokes", timeout: 5),
+                      "Drawing beside the wheel should reach the page. Got \(paper.label).")
         undo.tap()
         XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
         app.buttons["wheel-Highlight"].tap()

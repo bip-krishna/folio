@@ -106,6 +106,20 @@ private struct Relief<S: InsettableShape>: View {
     }
 }
 
+struct FolioAction: ButtonStyle {
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .foregroundStyle(FolioStyle.ink)
+            .padding(.horizontal, 15).frame(minHeight: 40)
+            .folioGlass(Capsule(), tint: tint, interactive: true)
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
 /// A light touch response inside a glass group, without introducing a gesture
 /// recognizer that competes with writing, scrolling or a menu's long press.
 struct FolioPress: ButtonStyle {
