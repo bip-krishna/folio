@@ -17,7 +17,8 @@ final class MagicPenFlow: XCTestCase {
         let page = app.descendants(matching: .any)["pageCanvas"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Magic Pen"].isHittable)
-        XCTAssertTrue(app.buttons["Page settings"].isHittable)
+        // SwiftUI exposes a menu button on Mac and a button on iOS.
+        XCTAssertTrue(app.descendants(matching: .any)["Page settings"].firstMatch.isHittable)
         app.buttons["Text"].activate()
         for (x, label) in [(0.21, "Planet"), (0.45, "Orbital period")] {
             app.placeText(x: x, y: 0.205)
@@ -51,13 +52,26 @@ final class MagicPenFlow: XCTestCase {
         let apply = app.buttons["magicApply"]
         drag(selection, 0.09, 0.09, 0.87, 0.49)
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["magicResult"].label, "2 × 2 table")
-        let capture = XCTAttachment(screenshot: app.screenshot())
+        let result = app.staticTexts["magicResult"]
+        #if os(macOS)
+        XCTAssertEqual(result.value as? String, "2 × 2 table")
+        #else
+        XCTAssertEqual(result.label, "2 × 2 table")
+        #endif
+        // On macOS an application screenshot includes the surrounding desktop.
+        func editorScreenshot() -> XCUIScreenshot {
+            #if os(macOS)
+            app.windows.firstMatch.screenshot()
+            #else
+            app.screenshot()
+            #endif
+        }
+        let capture = XCTAttachment(screenshot: editorScreenshot())
         capture.name = "Magic Pen table preview"
         capture.lifetime = .keepAlways
         add(capture)
         app.buttons["magicCompare"].activate()
-        let original = XCTAttachment(screenshot: app.screenshot())
+        let original = XCTAttachment(screenshot: editorScreenshot())
         original.name = "Magic Pen original"
         original.lifetime = .keepAlways
         add(original)
