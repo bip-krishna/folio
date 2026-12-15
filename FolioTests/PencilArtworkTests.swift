@@ -91,6 +91,11 @@ final class PencilArtworkTests: XCTestCase {
         let empty = Book(title: "Pen sample", cover: .fern, pages: [Leaf(stock: .plain, pdfSize: size)])
         let original = try PDFExchange.render(empty, source: nil).data
         try await checkLinkedAppearance(original: original)
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            try await checkLinkedAppearance(original: original, calligraphy: true)
+        }
+        #endif
 
         let rotated = try XCTUnwrap(PDFDocument(data: original))
         let sourcePage = try XCTUnwrap(rotated.page(at: 0))
@@ -100,15 +105,21 @@ final class PencilArtworkTests: XCTestCase {
     }
 
     @MainActor
-    private func checkLinkedAppearance(original: Data) async throws {
+    private func checkLinkedAppearance(original: Data, calligraphy: Bool = false) async throws {
         let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try original.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         var book = try PDFExchange.decode(original, title: "Pen sample").book
         let size = book.pages[0].size
-        let curve = stroke(at: [CGPoint(x: 15, y: 45), CGPoint(x: 38, y: 30),
+        var curve = stroke(at: [CGPoint(x: 15, y: 45), CGPoint(x: 38, y: 30),
                                 CGPoint(x: 74, y: 88), CGPoint(x: 130, y: 52)])
-        let mark = Mark(pencilStroke: curve, pageScale: 1, pigment: .cobalt, width: 3, highlighted: false)
+        #if os(iOS)
+        if #available(iOS 26, *), calligraphy {
+            curve.ink = PKInkingTool(.reed, color: .blue, width: 6, azimuth: .pi / 4).ink
+            curve = InkLineStyle.dashed.apply(to: curve, width: 6)
+        }
+        #endif
+        let mark = Mark(pencilStroke: curve, pageScale: 1, pigment: .cobalt, width: calligraphy ? 6 : 3, highlighted: false)
         book.pages[0].ink = [mark]
         let source = try XCTUnwrap(CGPDFDocument(url as CFURL))
         let flat = try PDFExchange.render(book, source: source).data

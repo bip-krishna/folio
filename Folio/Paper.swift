@@ -24,8 +24,17 @@ struct Mark: Codable, Identifiable {
     var width: CGFloat
     var highlighted: Bool
     var pressures: [CGFloat]?
-    var pencilDrawing: PKDrawing?
+    var standardDrawing: PKDrawing?
     var generatedMath: Bool? = nil
+    var extendedInk: ExtendedInk?
+    var pencilDrawing: PKDrawing? { extendedInk?.drawing ?? standardDrawing }
+
+    // Keep the existing key for ordinary ink. An older reader can skip the
+    // new archive and draw its portable centerline instead of losing the page.
+    private enum CodingKeys: String, CodingKey {
+        case id, points, pigment, width, highlighted, pressures, generatedMath, extendedInk
+        case standardDrawing = "pencilDrawing"
+    }
 
     var inkColor: CGColor {
         guard highlighted else { return pigment.color }
@@ -39,7 +48,8 @@ struct Mark: Codable, Identifiable {
         var copy = self
         let transform = CGAffineTransform(translationX: offset.width, y: offset.height)
         copy.points = points.map { $0.applying(transform) }
-        copy.pencilDrawing = pencilDrawing?.transformed(using: transform)
+        copy.standardDrawing = standardDrawing?.transformed(using: transform)
+        copy.extendedInk?.translate(by: offset)
         return copy
     }
 

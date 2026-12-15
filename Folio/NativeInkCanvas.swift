@@ -11,6 +11,7 @@ struct NativeInkCanvas: UIViewRepresentable {
     let pigment: Pigment
     let nib: CGFloat
     let penTip: InkPenTip
+    private var preferences = StrokePreferences()
     var onCommit: (UUID, Mark) -> Void
     let hasGraphs: Bool
     var plotAtPoint: (CGPoint) -> NotebookPlot?
@@ -60,7 +61,10 @@ struct NativeInkCanvas: UIViewRepresentable {
             canvas.setZoomScale(scale, animated: false)
             canvas.setContentOffset(.zero, animated: false)
         }
-        let brush = tool.isInkTool ? Brush(highlighted: tool == .highlight, pigment: pigment, width: nib, tip: penTip) : nil
+        let brush = tool.isInkTool ? Brush(highlighted: tool == .highlight, pigment: pigment, width: nib, tip: penTip,
+                                           style: preferences.style(for: tool).wrappedValue,
+                                           angle: preferences.angle * .pi / 180, followsRoll: preferences.followRoll,
+                                           smoothing: preferences.smoothing(for: tool, tip: penTip).wrappedValue) : nil
         surface.configureTip(brush, scale: scale)
         if let brush { coordinator.select(brush, on: canvas) }
     }
@@ -76,6 +80,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         let canvas = Canvas()
         let tip = UIView()
         private var brush: Brush?
+        private var roll: CGFloat = 0
         var writing = false {
             didSet { tip.isHidden = true }
         }
@@ -111,19 +116,33 @@ struct NativeInkCanvas: UIViewRepresentable {
         }
 
         func configureTip(_ newBrush: Brush?, scale: CGFloat) {
-            if brush != newBrush { tip.isHidden = true }
+            if brush != newBrush {
+                tip.isHidden = true
+                roll = 0
+            }
             brush = newBrush
             guard let brush else { return }
-            let diameter = min(18, max(6, brush.width * scale))
-            tip.bounds.size = CGSize(width: diameter, height: diameter)
-            tip.layer.cornerRadius = diameter / 2
+            let diameter = min(22, max(6, brush.inkWidth * scale))
+            let height = brush.isCalligraphy ? max(3, diameter * 0.28) : diameter
+            tip.bounds.size = CGSize(width: diameter, height: height)
+            tip.layer.cornerRadius = height / 2
+            tip.transform = brush.isCalligraphy ? CGAffineTransform(rotationAngle: brush.angle + roll) : .identity
             tip.backgroundColor = UIColor(cgColor: brush.pigment.color)
+        }
+
+        func setBarrelRoll(_ value: CGFloat) {
+            guard !writing, let brush, brush.isCalligraphy, brush.followsRoll,
+                  value.isFinite, abs(roll - value) > 0.015 else { return }
+            roll = value
+            canvas.tool = brush.inkingTool(roll: roll)
+            tip.transform = CGAffineTransform(rotationAngle: brush.angle + roll)
         }
 
         @objc private func hovered(_ gesture: UIHoverGestureRecognizer) {
             let active = gesture.state == .began || gesture.state == .changed
             var enabled = true
             if #available(iOS 17.5, *) { enabled = UIPencilInteraction.prefersHoverToolPreview }
+            if #available(iOS 26, *), active { setBarrelRoll(gesture.rollAngle) }
             showTip(at: active && enabled ? gesture.location(in: self) : nil, distance: gesture.zOffset)
         }
 
@@ -155,19 +174,45 @@ struct NativeInkCanvas: UIViewRepresentable {
         let pigment: Pigment
         let width: CGFloat
         let tip: InkPenTip
+        var style: InkLineStyle = .solid
+        var angle: CGFloat = .pi / 6
+        var followsRoll = true
+        var smoothing = InkSmoothing.off
 
-        var nativeTool: PKInkingTool {
-            let type: PKInkingTool.InkType
-            if highlighted {
-                type = .marker
-            } else {
-                switch tip {
-                case .pen: type = .pen
-                case .monoline: type = .monoline
-                case .fountain: type = .fountainPen
-                }
+        var isCalligraphy: Bool { !highlighted && tip == .calligraphy }
+
+        var inkType: PKInkingTool.InkType {
+            if highlighted { return .marker }
+            switch tip {
+            case .pen: return .pen
+            case .monoline: return .monoline
+            case .fountain: return .fountainPen
+            case .pencil: return .pencil
+            case .crayon: return .crayon
+            case .watercolor: return .watercolor
+            case .calligraphy:
+                if #available(iOS 26, *) { return .reed }
+                return .fountainPen
             }
-            return PKInkingTool(type, color: UIColor(cgColor: pigment.color), width: width)
+        }
+
+        var inkWidth: CGFloat {
+            let range = inkType.validWidthRange
+            return min(range.upperBound, max(range.lowerBound, width))
+        }
+
+        var nativeTool: PKInkingTool { inkingTool(roll: 0) }
+
+        func finish(_ stroke: PKStroke) -> PKStroke {
+            style.apply(to: stroke.stabilized(smoothing), width: inkWidth)
+        }
+
+        func inkingTool(roll: CGFloat) -> PKInkingTool {
+            let color = UIColor(cgColor: pigment.color)
+            if #available(iOS 26, *), isCalligraphy {
+                return PKInkingTool(.reed, color: color, width: inkWidth, azimuth: angle + (followsRoll ? roll : 0))
+            }
+            return PKInkingTool(inkType, color: color, width: inkWidth)
         }
     }
 
@@ -191,6 +236,12 @@ struct NativeInkCanvas: UIViewRepresentable {
         func select(_ newBrush: Brush, on canvas: PKCanvasView) {
             guard brush != newBrush else { return }
             brush = newBrush
+            if #available(iOS 26, *) {
+                let version: PKContentVersion = newBrush.isCalligraphy ? .version4 : .version2
+                if canvas.maximumSupportedContentVersion != version {
+                    canvas.maximumSupportedContentVersion = version
+                }
+            }
             canvas.tool = newBrush.nativeTool
         }
 
@@ -241,8 +292,9 @@ struct NativeInkCanvas: UIViewRepresentable {
                 }
                 let settings = index.map { toolStarts[$0].brush } ?? brush
                 if let index { toolStarts.removeFirst(index + 1) }
-                let mark = Mark(pencilStroke: stroke, pageScale: 1, pigment: settings.pigment,
-                                width: settings.width, highlighted: stroke.ink.inkType == .marker)
+                let styled = settings.finish(stroke)
+                let mark = Mark(pencilStroke: styled, pageScale: 1, pigment: settings.pigment,
+                                width: settings.inkWidth, highlighted: stroke.ink.inkType == .marker)
                 confirmed.append(mark)
             }
             receivedCount = strokes.count

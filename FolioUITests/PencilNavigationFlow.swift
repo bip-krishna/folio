@@ -21,43 +21,61 @@ final class PencilNavigationFlow: XCTestCase {
         return app
     }
 
+    private func openWheel(_ app: XCUIApplication) {
+        let toolkit = app.buttons["Pencil toolkit"]
+        XCTAssertTrue(toolkit.waitForExistence(timeout: 5))
+        toolkit.tap()
+        XCTAssertTrue(app.buttons["wheel-Pen"].waitForExistence(timeout: 5))
+    }
+
     func testCircularToolkitSelectsToolsColorsAndWidths() throws {
         let app = try notebook()
-        func openWheel() {
-            let toolkit = app.buttons["Pencil toolkit"]
-            XCTAssertTrue(toolkit.waitForExistence(timeout: 5))
-            toolkit.tap()
-            XCTAssertTrue(app.buttons["wheel-Pen"].waitForExistence(timeout: 5))
-        }
-
         // Use the same contextual toolkit that the Pencil interaction presents.
         // Take its gallery screenshot over a real stroke made in this notebook.
         let paper = app.descendants(matching: .any)["pageCanvas"].firstMatch
         let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25))
         let end = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.31))
         start.press(forDuration: 0.05, thenDragTo: end)
-        openWheel()
+        openWheel(app)
         let capture = XCTAttachment(screenshot: app.screenshot())
         capture.name = "Circular Pencil toolkit"
         capture.lifetime = .keepAlways
         add(capture)
+        let undo = app.buttons["wheel-Undo"]
+        let redo = app.buttons["wheel-Redo"]
+        XCTAssertTrue(undo.isEnabled)
+        XCTAssertFalse(redo.isEnabled)
+        undo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 0 strokes")
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertTrue(redo.isEnabled)
+        redo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
+        XCTAssertFalse(redo.isEnabled)
+        // Drawing outside the palette should reach the paper without a second squeeze.
+        let a = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.12))
+        let b = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.14))
+        a.press(forDuration: 0.1, thenDragTo: b)
+        XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        undo.tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
         app.buttons["wheel-Highlight"].tap()
         XCTAssertTrue(app.buttons["Highlight"].isSelected)
-        openWheel()
+        openWheel(app)
         app.buttons["wheel-Ink color"].tap()
         app.buttons["wheel-Rose"].tap()
         XCTAssertTrue((app.buttons["brushOptions"].value as? String)?.contains("Rose") == true)
-        openWheel()
+        openWheel(app)
         app.buttons["wheel-Stroke width"].tap()
         app.buttons["wheel-Broad"].tap()
         XCTAssertTrue((app.buttons["brushOptions"].value as? String)?.contains("28") == true)
-        openWheel()
+        openWheel(app)
         app.buttons["wheel-Stroke width"].tap()
         app.buttons["wheel-Brush options"].tap()
         XCTAssertTrue(app.buttons["inkWidth-broad"].isSelected)
         app.buttons["Done"].tap()
         XCTAssertFalse(app.buttons["wheel-Pen"].exists)
-        openWheel()
+        openWheel(app)
         app.buttons["wheel-Magic Pen"].tap()
         XCTAssertTrue(app.buttons["Magic Pen"].isSelected)
         XCTAssertTrue(app.descendants(matching: .any)["magicCanvas"].firstMatch.waitForExistence(timeout: 5))
@@ -71,6 +89,89 @@ final class PencilNavigationFlow: XCTestCase {
         }
         XCTAssertTrue(pen.isSelected)
         XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
+    }
+
+    func testPencilTipsLineStylesAndPerTipWidths() throws {
+        let app = try notebook()
+        let paper = app.descendants(matching: .any)["pageCanvas"].firstMatch
+        let options = app.buttons["brushOptions"]
+        func write(at y: CGFloat) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: y))
+            let end = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.80, dy: y))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+
+        openWheel(app)
+        app.buttons["wheel-Pencil"].tap()
+        options.tap()
+        XCTAssertTrue(app.buttons["inkTip-pencil"].isSelected)
+        app.buttons["inkColor-cobalt"].tap()
+        app.buttons["inkWidth-broad"].tap()
+        app.buttons["doneInkOptions"].tap()
+        XCTAssertTrue((options.value as? String)?.contains("10 pt") == true)
+        write(at: 0.12)
+        openWheel(app)
+        app.buttons["wheel-Pen tips"].tap()
+        for name in ["Pen", "Monoline", "Fountain", "Pencil", "Crayon", "Watercolor"] {
+            XCTAssertTrue(app.buttons["wheel-" + name].isHittable, name)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Pencil tips"
+        capture.lifetime = .keepAlways
+        add(capture)
+        if #available(iOS 26, *) {
+            app.buttons["wheel-Calligraphy"].tap()
+            options.tap()
+            XCTAssertTrue(app.buttons["inkTip-calligraphy"].isSelected)
+            XCTAssertTrue(app.sliders["inkNibAngle"].isHittable)
+            XCTAssertTrue(app.switches["inkBarrelRoll"].firstMatch.isHittable)
+            let smoothing = app.buttons["inkStabilize"]
+            XCTAssertTrue(smoothing.isHittable)
+            smoothing.tap()
+            app.buttons["High"].tap()
+            XCTAssertEqual(smoothing.value as? String, "High")
+            let capture = XCTAttachment(screenshot: app.screenshot())
+            capture.name = "Calligraphy options"
+            capture.lifetime = .keepAlways
+            add(capture)
+            app.buttons["doneInkOptions"].tap()
+        } else {
+            app.buttons["wheel-Fountain"].tap()
+        }
+        openWheel(app)
+        app.buttons["wheel-Line style"].tap()
+        app.buttons["wheel-Dashed"].tap()
+        write(at: 0.19)
+        XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        let dashed = XCTAttachment(screenshot: app.screenshot())
+        dashed.name = "Patterned calligraphy"
+        dashed.lifetime = .keepAlways
+        add(dashed)
+        openWheel(app)
+        app.buttons["wheel-Pen tips"].tap()
+        app.buttons["wheel-Undo"].tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 1 stroke")
+        app.buttons["wheel-Redo"].tap()
+        XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        app.buttons["wheel-Watercolor"].tap()
+        openWheel(app)
+        app.buttons["wheel-Stroke width"].tap()
+        app.buttons["wheel-Broad"].tap()
+        XCTAssertTrue((options.value as? String)?.contains("48 pt") == true)
+        openWheel(app)
+        app.buttons["wheel-Pencil"].tap()
+        XCTAssertTrue((options.value as? String)?.contains("10 pt") == true)
+        options.tap()
+        XCTAssertTrue(app.buttons["inkStyle-dashed"].isSelected)
+        XCTAssertEqual(app.buttons["inkStabilize"].value as? String, "Off")
+        app.buttons["doneInkOptions"].tap()
+        openWheel(app)
+        app.buttons["wheel-Pen"].tap()
+        XCTAssertTrue((options.value as? String)?.contains("48 pt") == true)
+        app.buttons["Highlight"].tap()
+        options.tap()
+        XCTAssertTrue(app.buttons["inkStyle-solid"].isSelected)
+        app.buttons["doneInkOptions"].tap()
     }
 
     func testPinchesThePageAndWritesOnTwoDimensionalCanvas() throws {
@@ -190,10 +291,12 @@ final class PencilNavigationFlow: XCTestCase {
                                    region: CGRect(x: seam - 0.08, y: 0.54, width: 0.06, height: 0.06))
         try assertCobaltInkVisible(in: app, "on the right of the seam",
                                    region: CGRect(x: seam + 0.02, y: 0.54, width: 0.06, height: 0.06))
-        app.buttons["Undo"].tap()
+        openWheel(app)
+        app.buttons["wheel-Undo"].tap()
         XCTAssertEqual(first.label, "Drawing surface, 0 strokes")
         XCTAssertEqual(second.label, "Drawing surface, 0 strokes")
-        app.buttons["Redo"].tap()
+        app.buttons["wheel-Redo"].tap()
+        app.buttons["Close toolkit"].tap()
         XCTAssertEqual(first.label, "Drawing surface, 1 stroke")
         XCTAssertEqual(second.label, "Drawing surface, 1 stroke")
         app.buttons["Magic Pen"].tap()
