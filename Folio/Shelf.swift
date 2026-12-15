@@ -82,13 +82,16 @@ struct Shelf: View {
                                 paperLibrary
                             } else {
                                 if (searching || wide) && !library.books.isEmpty { searchField }
-                                notebookGallery(wide: wide, width: geometry.size.width)
+                                let books = matches
+                                notebookGallery(books, wide: wide, width: geometry.size.width)
                                 if section == .library && query.isEmpty {
                                     VStack(alignment: .leading, spacing: 12) {
                                         sectionLabel("Paper tray", icon: "square.stack.3d.up")
                                         paperTiles
                                     }
-                                    if !library.books.isEmpty { recentNotebooks }
+                                    if !books.isEmpty {
+                                        recentNotebooks(alphabetical ? books.sorted { $0.modified > $1.modified } : books)
+                                    }
                                 }
                             }
                         }
@@ -321,8 +324,7 @@ struct Shelf: View {
     }
 
     @ViewBuilder
-    private func notebookGallery(wide: Bool, width: CGFloat) -> some View {
-        let books = matches
+    private func notebookGallery(_ books: [Book], wide: Bool, width: CGFloat) -> some View {
         if books.isEmpty {
             if !query.isEmpty {
                 Text("No matching notebooks").font(.callout).foregroundStyle(FolioStyle.muted)
@@ -420,11 +422,11 @@ struct Shelf: View {
         }
     }
 
-    private var recentNotebooks: some View {
+    private func recentNotebooks(_ books: [Book]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel("Recently edited", icon: "clock")
             VStack(spacing: 0) {
-                ForEach(library.books.sorted { $0.modified > $1.modified }.prefix(3)) { book in
+                ForEach(books.prefix(3)) { book in
                     NavigationLink(value: book.id) {
                         HStack(spacing: 12) {
                             Image(systemName: book.link == nil ? "book.closed" : "link")

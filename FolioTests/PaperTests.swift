@@ -17,15 +17,31 @@ final class PaperTests: XCTestCase {
         XCTAssertEqual(pageZoom(6), 4)
     }
 
+    func testPinchPreviewAndCommittedPageKeepTheSameAnchor() {
+        let anchor = CGPoint(x: 320, y: 840)
+        let screen = CGPoint(x: 186, y: 372)
+        let size = CGSize(width: 1000, height: 2000)
+        let pinch = PagePinch(zoom: 1, anchor: anchor, contentSize: size, symmetric: true)
+        let next: CGFloat = 1.37
+        let preview = anchor.applying(pinch.preview(factor: next, target: anchor))
+        XCTAssertEqual(preview.x, anchor.x, accuracy: 0.001)
+        XCTAssertEqual(preview.y, anchor.y, accuracy: 0.001)
+        let offset = pinch.offset(in: CGSize(width: size.width * next, height: size.height * next),
+                                  screenAnchor: screen, zoom: next)
+        XCTAssertEqual(anchor.x * next - offset.x, screen.x, accuracy: 0.001)
+        XCTAssertEqual(anchor.y * next - offset.y, screen.y, accuracy: 0.001)
+    }
+
     func testEraserHitsMiddleOfLongStroke() {
         let mark = Mark(points: [.zero, CGPoint(x: 100, y: 100)], pigment: .ocean, width: 3, highlighted: false)
         XCTAssertTrue(mark.hits(CGPoint(x: 50, y: 49)))
         XCTAssertFalse(mark.hits(CGPoint(x: 70, y: 30)))
     }
     func testPageTextCapacity() {
-        let size = Leaf().size
-        XCTAssertTrue(Paper.fits("A short line.", size: size))
-        XCTAssertFalse(Paper.fits(String(repeating: "Many lines of text. ", count: 1200), size: size))
+        let leaf = Leaf()
+        let area = leaf.textArea(for: leaf.textTarget(at: CGPoint(x: 40, y: 40)))
+        XCTAssertTrue(Paper.fits("A short line.", in: area))
+        XCTAssertFalse(Paper.fits(String(repeating: "Many lines of text. ", count: 1200), in: area))
     }
     func testLegacyPageLoadsWithoutInk() throws {
         let json = #"{"id":"731B66BD-E934-496B-9D3B-A2B0F59F5753","text":"Earlier note","stock":"ruled"}"#

@@ -8,8 +8,7 @@ enum InkSelection {
 
     private static func bounds(of mark: Mark) -> CGRect {
         if let native = mark.pencilDrawing { return native.bounds }
-        let centerline = mark.points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-        return centerline.insetBy(dx: -mark.width / 2, dy: -mark.width / 2)
+        return mark.centerlineBounds.insetBy(dx: -mark.width / 2, dy: -mark.width / 2)
     }
 
     static func enclosed(_ marks: [Mark], by points: [CGPoint], tapRadius: CGFloat) -> Set<UUID> {
@@ -62,6 +61,7 @@ struct InkLasso: View {
     let pageSize: CGSize
     let scale: CGFloat
     let pencilOnly: Bool
+    var freeCanvas = false
     @Binding var selected: Set<UUID>
     let move: (CGSize) -> Void
 
@@ -71,7 +71,7 @@ struct InkLasso: View {
 
     var body: some View {
         let selection = marks.filter { selected.contains($0.id) }
-        let bounds = InkSelection.bounds(of: selection)
+        let bounds = InkSelection.bounds(of: selection).intersection(CGRect(origin: .zero, size: pageSize))
         let touchBounds = bounds.insetBy(dx: -8 / scale, dy: -8 / scale)
         Canvas { context, _ in
             context.scaleBy(x: scale, y: scale)
@@ -104,7 +104,7 @@ struct InkLasso: View {
                     if startPoint == nil { startPoint = start }
                     if touchBounds.contains(start) {
                         let proposed = CGSize(width: point.x - start.x, height: point.y - start.y)
-                        translation = InkSelection.translation(proposed, for: bounds, in: pageSize)
+                        translation = freeCanvas ? proposed : InkSelection.translation(proposed, for: bounds, in: pageSize)
                     } else if let last = trace.last {
                         if hypot(point.x - last.x, point.y - last.y) * scale >= 2 { trace.append(point) }
                     } else {

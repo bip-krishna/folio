@@ -52,6 +52,22 @@ struct Book: Identifiable, Codable {
     var canSyncNotebook: Bool {
         link == nil && !pages.isEmpty && pages.allSatisfy { $0.pdfPage == nil && $0.pdfSize == nil }
     }
+
+    // Validate at file boundaries only. Page IDs route edits, and graph limits
+    // must form a positive range. A cross-tile stroke shares an ID across pages.
+    var hasUsablePages: Bool {
+        guard !pages.isEmpty, Set(pages.map(\.id)).count == pages.count else { return false }
+        for page in pages {
+            guard page.size.width.isFinite, page.size.height.isFinite,
+                  page.size.width > 0, page.size.height > 0 else { return false }
+            if let ink = page.ink, Set(ink.map(\.id)).count != ink.count { return false }
+            if let links = page.mathLinks {
+                guard Set(links.map(\.id)).count == links.count,
+                      links.allSatisfy({ PlotScale.bounds.contains($0.plotLimit) }) else { return false }
+            }
+        }
+        return true
+    }
 }
 
 @MainActor @Observable
@@ -83,7 +99,7 @@ final class Library {
                 where file.pathExtension == "json" {
                 do {
                     let book = try JSONDecoder().decode(Book.self, from: Data(contentsOf: file))
-                    guard !book.pages.isEmpty, file.deletingPathExtension().lastPathComponent == book.id.uuidString else {
+                    guard book.hasUsablePages, file.deletingPathExtension().lastPathComponent == book.id.uuidString else {
                         throw CocoaError(.fileReadCorruptFile)
                     }
                     books.append(book)
@@ -133,11 +149,32 @@ final class Library {
         books[index] = updated
         dirty.insert(book.id)
         scheduleSync(book.id)
-        pending[book.id]?.cancel()
-        pending[book.id] = Task {
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-            flush(book.id)
+        scheduleAutosave(updated)
+    }
+
+    private func scheduleAutosave(_ snapshot: Book) {
+        let id = snapshot.id
+        pending[id]?.cancel()
+        pending[id] = Task {
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                let data = try await Self.encoded(snapshot)
+                // Every newer edit, immediate store, flush or deletion cancels
+                // this task. The last check and atomic replacement are serialized.
+                try Task.checkCancellation()
+                try persist(data, for: id)
+                dirty.remove(id)
+            } catch {
+                guard !Task.isCancelled else { return }
+                problem = error.localizedDescription
+            }
+            pending[id] = nil
         }
+    }
+
+    @concurrent private static func encoded(_ book: Book) async throws -> Data {
+        try Task.checkCancellation()
+        return try JSONEncoder().encode(book)
     }
 
     @discardableResult
@@ -194,7 +231,11 @@ final class Library {
     }
 
     private func write(_ book: Book) throws {
-        try JSONEncoder().encode(book).write(to: directory.appending(path: book.id.uuidString + ".json"), options: .atomic)
+        try persist(JSONEncoder().encode(book), for: book.id)
+    }
+
+    private func persist(_ data: Data, for id: UUID) throws {
+        try data.write(to: directory.appending(path: id.uuidString + ".json"), options: .atomic)
     }
 }
 
@@ -212,6 +253,7 @@ struct PendingPDFSave: Codable {
 extension Library {
     private func store(_ book: Book) throws {
         try write(book)
+        pending.removeValue(forKey: book.id)?.cancel()
         if let i = books.firstIndex(where: { $0.id == book.id }) { books[i] = book }
         dirty.remove(book.id)
     }
@@ -227,7 +269,7 @@ extension Library {
 
     private func canChangeLink(_ id: UUID) -> Bool {
         guard syncState[id] == .saving else { return true }
-        problem = "A PDF save is in progress. Try again when it finishes."
+        problem = "A save is in progress. Try again when it finishes."
         return false
     }
 
@@ -398,12 +440,17 @@ extension Library {
             current.link?.lastSave = Date()
             try store(current)
             try FileManager.default.removeItem(at: outboxURL(id))
-            syncState[id] = nil
-            retrySeconds[id] = nil
-            if record.revision < link.revision {
-                await syncNow(id)
-            } else { scheduleSync(id) }
+            await finishSync(id, saved: record.revision, requested: link.revision)
         } catch { reportSyncIssue(error, id: id) }
+    }
+
+    // Replaying an interrupted upload can acknowledge an older revision. A
+    // manual save must still reach the revision the user requested, even paused.
+    private func finishSync(_ id: UUID, saved: Int, requested: Int) async {
+        syncState[id] = nil
+        retrySeconds[id] = nil
+        if saved < requested { await syncNow(id) }
+        else { scheduleSync(id) }
     }
 
     private func reportSyncIssue(_ error: Error, id: UUID) {
@@ -488,9 +535,7 @@ extension Library {
             current.notebookDrive?.savedRevision = record.revision
             try store(current)
             try? FileManager.default.removeItem(at: notebookOutboxURL(id))
-            syncState[id] = nil
-            retrySeconds[id] = nil
-            scheduleSync(id)
+            await finishSync(id, saved: record.revision, requested: link.revision)
         } catch { reportSyncIssue(error, id: id) }
     }
 
@@ -502,7 +547,8 @@ extension Library {
     func openDriveNotebook(_ file: DriveNotebookFile, accountID: String,
                            asCopy: Bool = false, refreshOnly: Bool = false) async throws -> UUID {
         guard let id = file.notebookID else { throw DriveNotebookIssue.invalid }
-        if !asCopy, let existing = books.first(where: { $0.id == id }) {
+        let startingBook = books.first(where: { $0.id == id })
+        if !asCopy, let existing = startingBook {
             guard let link = existing.notebookDrive, link.accountID == accountID, link.fileID == file.id else {
                 throw DriveNotebookIssue.localID
             }
@@ -521,7 +567,10 @@ extension Library {
                 guard var link = current.notebookDrive, link.accountID == accountID, link.fileID == file.id else {
                     throw DriveNotebookIssue.localID
                 }
-                guard !link.hasChanges, syncState[id] != .saving, openNotebooks[id] == nil else { return id }
+                // Another window can finish an entire upload or refresh while
+                // we download. A clean link alone does not prove it is unchanged.
+                guard link == startingBook?.notebookDrive, !link.hasChanges,
+                      syncState[id] != .saving, openNotebooks[id] == nil else { return id }
                 link.baseline = baseline
                 book.notebookDrive = link
                 book.scrolling = current.scrolling
@@ -529,6 +578,7 @@ extension Library {
                 return id
             }
             if refreshOnly { return id }
+            guard startingBook == nil else { throw CancellationError() }
             book.notebookDrive = NotebookDriveLink(accountID: accountID, fileID: file.id, baseline: baseline, revision: 0)
         }
         try write(book)

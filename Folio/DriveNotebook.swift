@@ -59,10 +59,10 @@ struct DriveNotebookDocument: Codable, Sendable {
 
     @concurrent static func read(_ bytes: Data, expected id: UUID) async throws -> Self {
         let notebook = try JSONDecoder().decode(Self.self, from: bytes)
+        let book = notebook.book()
         guard notebook.version == 1, notebook.id == id,
               !notebook.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !notebook.pages.isEmpty, notebook.pages.allSatisfy({ $0.pdfPage == nil && $0.pdfSize == nil }),
-              Set(notebook.pages.map(\.id)).count == notebook.pages.count else { throw DriveNotebookIssue.invalid }
+              book.canSyncNotebook, book.hasUsablePages else { throw DriveNotebookIssue.invalid }
         return notebook
     }
 

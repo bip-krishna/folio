@@ -50,7 +50,9 @@ final class PDFSyncFlow: XCTestCase {
         let path = panel.textFields["PathTextField"]
         XCTAssertTrue(path.waitForExistence(timeout: 5))
         path.typeKey("a", modifierFlags: .command)
-        path.enter(file.path)
+        // The field already has focus. Send the keystrokes to the app so
+        // XCTest doesn't query the system panel for each character.
+        app.enter(file.path)
         XCTAssertEqual(path.value as? String, file.path)
         path.typeKey(.return, modifierFlags: [])
         let open = panel.buttons["Open"].firstMatch

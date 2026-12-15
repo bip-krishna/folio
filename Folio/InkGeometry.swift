@@ -8,10 +8,6 @@ struct InkSample {
     func pagePoint(scale: CGFloat) -> CGPoint {
         CGPoint(x: location.x * scale, y: location.y * scale)
     }
-
-    func scaled(by scale: CGFloat) -> InkSample {
-        InkSample(location: pagePoint(scale: scale), pressure: pressure)
-    }
 }
 
 /// A continuous centerline with one line width. PDF ink annotations support one

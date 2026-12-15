@@ -16,7 +16,7 @@ struct InlineTextInput: UIViewRepresentable {
             if window != nil { becomeFirstResponder() }
         }
     }
-    class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate {
         var parent: InlineTextInput
         init(_ parent: InlineTextInput) { self.parent = parent }
         func textViewDidChange(_ textView: UITextView) { parent.changed(textView.text) }
@@ -39,9 +39,11 @@ struct InlineTextInput: UIViewRepresentable {
     }
     func updateUIView(_ view: Input, context: Context) {
         context.coordinator.parent = self
-        view.textColor = UIColor(cgColor: ink)
-        view.tintColor = view.textColor
-        view.font = UIFont(name: "Georgia", size: 17 * scale)
+        if view.textColor?.cgColor != ink {
+            view.textColor = UIColor(cgColor: ink)
+            view.tintColor = view.textColor
+        }
+        if view.font?.pointSize != 17 * scale { view.font = UIFont(name: "Georgia", size: 17 * scale) }
         if view.text != value && view.markedTextRange == nil { view.text = value }
     }
 }
@@ -59,7 +61,7 @@ struct InlineTextInput: NSViewRepresentable {
             if let window { window.makeFirstResponder(self) }
         }
     }
-    class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: InlineTextInput
         init(_ parent: InlineTextInput) { self.parent = parent }
         func textDidChange(_ notification: Notification) {
@@ -87,9 +89,11 @@ struct InlineTextInput: NSViewRepresentable {
     }
     func updateNSView(_ view: Input, context: Context) {
         context.coordinator.parent = self
-        view.textColor = NSColor(cgColor: ink)
-        view.insertionPointColor = view.textColor ?? .textColor
-        view.font = NSFont(name: "Georgia", size: 17 * scale)
+        if view.textColor?.cgColor != ink {
+            view.textColor = NSColor(cgColor: ink)
+            view.insertionPointColor = view.textColor ?? .textColor
+        }
+        if view.font?.pointSize != 17 * scale { view.font = NSFont(name: "Georgia", size: 17 * scale) }
         if view.string != value && !view.hasMarkedText() { view.string = value }
     }
 }

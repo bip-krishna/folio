@@ -4,6 +4,7 @@ func pageZoom(_ value: CGFloat) -> CGFloat { min(4, max(0.4, value)) }
 
 struct CanvasTile: Hashable, Codable {
     static let origin = Self(column: 0, row: 0)
+    static let paperSize = CGSize(width: 612, height: 792)
     // A sparse coordinate space. Only the tiles near the viewport get views.
     static let radius = 4096
 
@@ -17,6 +18,15 @@ struct CanvasTile: Hashable, Codable {
     func offset(in tile: CGSize) -> CGSize {
         CGSize(width: CGFloat(column + Self.radius) * tile.width,
                height: CGFloat(row + Self.radius) * tile.height)
+    }
+
+    var paperOrigin: CGPoint {
+        CGPoint(x: CGFloat(column) * Self.paperSize.width, y: CGFloat(row) * Self.paperSize.height)
+    }
+
+    static func containingPaperPoint(_ point: CGPoint) -> Self {
+        Self(column: max(-radius, min(radius, Int(floor(point.x / paperSize.width)))),
+             row: max(-radius, min(radius, Int(floor(point.y / paperSize.height)))))
     }
 
     static func containing(_ point: CGPoint, tile: CGSize) -> Self {
@@ -57,6 +67,88 @@ struct CanvasWindow: Equatable {
     var tiles: [CanvasTile] {
         (minimum.row...maximum.row).flatMap { row in
             (minimum.column...maximum.column).map { CanvasTile(column: $0, row: row) }
+        }
+    }
+
+    // Blank sections are placeholders. Preserve overlapping views and the
+    // current text insertion point without retaining the user's entire route.
+    func drafts(reusing previous: [Leaf], occupied: Set<CanvasTile>, typingOn: UUID?, stock: Stock) -> [Leaf] {
+        let visible = tiles
+        var needed = Set(visible).subtracting(occupied)
+        var drafts = previous.filter { leaf in
+            guard let tile = leaf.canvasTile, !occupied.contains(tile) else { return false }
+            return needed.remove(tile) != nil || leaf.id == typingOn
+        }
+        for tile in visible where needed.contains(tile) {
+            drafts.append(Leaf(stock: stock, canvasTile: tile))
+        }
+        return drafts
+    }
+}
+
+struct CanvasViewport: Equatable {
+    let window: CanvasWindow
+    let captureBounds: CGRect
+
+    init(visible: CGRect, tileSize: CGSize) {
+        window = CanvasWindow(viewport: visible, tile: tileSize)
+        let scale = tileSize.width / CanvasTile.paperSize.width
+        let origin = CanvasTile.origin.offset(in: tileSize)
+        // Leave room to pan before shifting the input view. Its backing texture
+        // stays tied to the viewport size at every committed zoom.
+        let buffer: CGFloat = 128
+        let left = floor((visible.minX - origin.width) / buffer) * buffer - buffer
+        let top = floor((visible.minY - origin.height) / buffer) * buffer - buffer
+        captureBounds = CGRect(x: left / scale, y: top / scale,
+                               width: (visible.width + 3 * buffer) / scale,
+                               height: (visible.height + 3 * buffer) / scale)
+    }
+}
+
+struct CanvasCapture {
+    let id = UUID()
+    let bounds: CGRect
+}
+
+extension Mark {
+    /// Store each visible part on its paper tile, with the same ID so a stroke
+    /// spanning several tiles can be undone or erased in one edit.
+    func canvasParts() -> [(CanvasTile, Mark)] {
+        let bounds = InkSelection.bounds(of: [self])
+        guard !bounds.isNull, !bounds.isEmpty, !bounds.isInfinite else { return [] }
+        let first = CanvasTile.containingPaperPoint(bounds.origin)
+        let last = CanvasTile.containingPaperPoint(CGPoint(x: bounds.maxX, y: bounds.maxY))
+        var parts: [(CanvasTile, Mark)] = []
+        for row in first.row...last.row {
+            for column in first.column...last.column {
+                let tile = CanvasTile(column: column, row: row)
+                let corner = tile.paperOrigin
+                let region = CGRect(origin: corner, size: CanvasTile.paperSize)
+                guard region.intersects(bounds), touchesCanvasTile(region) else { continue }
+                parts.append((tile, translated(by: CGSize(width: -corner.x, height: -corner.y))))
+            }
+        }
+        return parts
+    }
+
+    private func touchesCanvasTile(_ tile: CGRect) -> Bool {
+        let padding = max(width, pencilDrawing?.strokes.first?.path.first.map { max($0.size.width, $0.size.height) } ?? 0)
+        let target = tile.insetBy(dx: -padding, dy: -padding)
+        if points.contains(where: target.contains) { return true }
+        // A long diagonal's bounding box can cover several untouched tiles.
+        // Clip the segment's parameter interval against both pairs of edges.
+        return zip(points, points.dropFirst()).contains { start, end in
+            var enter: CGFloat = 0, leave: CGFloat = 1
+            func clips(_ a: CGFloat, _ b: CGFloat, low: CGFloat, high: CGFloat) -> Bool {
+                guard a != b else { return a >= low && a <= high }
+                let first = (low - a) / (b - a)
+                let last = (high - a) / (b - a)
+                enter = max(enter, min(first, last))
+                leave = min(leave, max(first, last))
+                return enter <= leave
+            }
+            return clips(start.x, end.x, low: target.minX, high: target.maxX)
+                && clips(start.y, end.y, low: target.minY, high: target.maxY)
         }
     }
 }

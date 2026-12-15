@@ -5,6 +5,36 @@ import XCTest
 
 final class PencilArtworkTests: XCTestCase {
     @MainActor
+    func testLiftedPencilLeavesTheSpaceBetweenStrokesTransparent() throws {
+        // Check the full rectangular crop, including an internal bitmap seam
+        // at high zoom. A second stroke must not darken the paper between them.
+        for type: PKInk.InkType in [.pen, .monoline, .fountainPen, .marker] {
+            let lines = [CGFloat(15), 65].map { y in
+                let spline = stroke(at: [CGPoint(x: 8, y: y), CGPoint(x: 213, y: y)])
+                return PKStroke(ink: PKInk(type, color: .blue), path: spline.path)
+            }
+            let drawing = PKDrawing(strokes: lines)
+            for scale: CGFloat in [1, 2.5, 8] {
+                let width = Int(228 * scale), height = Int(80 * scale)
+                let ctx = try XCTUnwrap(CGContext(data: nil, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                ctx.scaleBy(x: scale, y: scale)
+                PencilArtwork.draw(drawing, in: ctx, scale: scale)
+                let rgba = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+                func hasInk(_ rows: Range<Int>) -> Bool {
+                    let first = Int(CGFloat(rows.lowerBound) * scale)
+                    let last = Int(CGFloat(rows.upperBound) * scale)
+                    return (first * width ..< last * width).contains { rgba[$0 * 4 + 3] > 0 }
+                }
+                XCTAssertTrue(hasInk(6..<24))
+                XCTAssertFalse(hasInk(25..<55), "Unexpected opacity between \(type) strokes at \(scale)x")
+                XCTAssertTrue(hasInk(56..<74))
+            }
+        }
+    }
+
+    @MainActor
     func testWhiteInkStaysWhiteWhenSystemAppearanceIsDark() throws {
         let spline = stroke(at: [CGPoint(x: 14, y: 20), CGPoint(x: 42, y: 28), CGPoint(x: 66, y: 20)])
         let white = PKStroke(ink: PKInk(.pen, color: .white), path: spline.path)
