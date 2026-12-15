@@ -57,10 +57,10 @@ struct DriveNotebookButton: View {
                 Text("Saves an editable copy in My Drive → Folio Notebooks.")
             }
         } label: {
-            Image(systemName: link == nil ? "cloud" : symbol)
-                .frame(width: 42, height: 36)
-                .background(link == nil ? FolioStyle.sheet : FolioStyle.mint, in: Capsule())
-                .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.55)) }
+            FolioIcon(link == nil ? "cloud" : symbol, size: 25)
+                .frame(width: 44, height: 40)
+                .folioGlass(Capsule(), tint: link == nil ? nil : FolioStyle.mint, interactive: true)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .menuStyle(.button)

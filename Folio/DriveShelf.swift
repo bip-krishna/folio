@@ -15,9 +15,9 @@ struct DriveShelf: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Image(systemName: "externaldrive.fill.badge.icloud").font(.title2)
-                    .frame(width: 46, height: 46).background(FolioStyle.mint, in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
+                FolioIcon("cloud", size: 35)
+                    .frame(width: 49, height: 49)
+                    .folioRelief(RoundedRectangle(cornerRadius: 15), color: FolioStyle.mint)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Google Drive").font(FolioStyle.display(25)).accessibilityAddTraits(.isHeader)
                     if let email = account?.emailAddress {
@@ -33,9 +33,13 @@ struct DriveShelf: View {
                     let results = query.isEmpty ? files : files.filter { $0.name.localizedCaseInsensitiveContains(query) }
                     notebookList
                     Text("PDFs").font(FolioStyle.display(21)).accessibilityAddTraits(.isHeader)
-                    TextField("Find a PDF", text: $query)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("searchDrivePDFs")
+                    HStack(spacing: 8) {
+                        FolioIcon("magnifyingglass")
+                        TextField("Find a PDF", text: $query)
+                            .textFieldStyle(.plain)
+                            .accessibilityIdentifier("searchDrivePDFs")
+                    }
+                    .padding(.horizontal, 13).frame(minHeight: 44).folioGlass(Capsule())
                     if results.isEmpty && !busy && problem == nil {
                         Text(files.isEmpty ? "Choose the PDFs you want to open in Folio." : "No PDFs match your search.")
                             .font(.subheadline).foregroundStyle(FolioStyle.muted)
@@ -58,14 +62,13 @@ struct DriveShelf: View {
                     .font(.subheadline.weight(.semibold))
             }
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle")
+                Label { Text(problem) } icon: { FolioIcon("exclamationmark.circle", size: 18) }
                     .font(.subheadline).foregroundStyle(FolioStyle.ink)
                     .accessibilityIdentifier("driveProblem")
             }
         }
         .padding(16)
-        .background(FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(FolioStyle.line).allowsHitTesting(false) }
+        .folioRelief(RoundedRectangle(cornerRadius: 22), color: FolioStyle.sheet)
         .task {
             await work { try await reload() }
         }
@@ -76,18 +79,22 @@ struct DriveShelf: View {
             Button {
                 Task { await work { try await connect(configuration, purpose: account == nil ? .signIn : .choosePDFs) } }
             } label: {
-                Label(account == nil ? "Sign in with Google" : "Choose PDFs…", systemImage: account == nil ? "link" : "plus")
-                    .font(.subheadline.weight(.semibold)).padding(.horizontal, 10).frame(minHeight: 44)
-                    .background(FolioStyle.sky, in: Capsule())
-                    .contentShape(Capsule())
+                HStack(spacing: 8) {
+                    FolioIcon(account == nil ? "link" : "plus", size: 18)
+                    Text(account == nil ? "Sign in with Google" : "Choose PDFs…")
+                }
+                .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+                .folioGlass(Capsule(), tint: FolioStyle.sky, interactive: true)
+                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(FolioPress())
             .accessibilityIdentifier("connectGoogleDrive")
             if account != nil {
                 Button {
                     Task { await work { try await reload() } }
                 } label: {
-                    Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                    FolioIcon("arrow.clockwise", size: 18).frame(width: 42, height: 42)
+                        .folioGlass(Circle(), interactive: true)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -108,12 +115,14 @@ struct DriveShelf: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                    FolioIcon("ellipsis", size: 17).frame(width: 42, height: 42)
+                        .folioGlass(Circle(), interactive: true).contentShape(Circle())
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
                 .accessibilityLabel("Google Drive connection")
             }
         }
+        .folioGlassGroup()
         .disabled(busy)
     }
 
@@ -131,10 +140,10 @@ struct DriveShelf: View {
                         Task { await activateNotebook(file, asCopy: false) }
                     } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "book.closed").frame(width: 26).foregroundStyle(FolioStyle.muted)
+                            FolioIcon("book.closed", size: 26)
                             Text(file.title).font(.subheadline.weight(.semibold)).lineLimit(2)
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.forward").font(.caption)
+                            FolioIcon("chevron.forward", size: 12)
                         }
                         .frame(minHeight: 44).contentShape(Rectangle())
                     }
@@ -145,7 +154,7 @@ struct DriveShelf: View {
                             Task { await activateNotebook(file, asCopy: true) }
                         }
                     } label: {
-                        Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                        FolioIcon("ellipsis", size: 17).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).menuStyle(.button).menuIndicator(.hidden)
                     .accessibilityLabel("Options for \(file.title)")
@@ -169,8 +178,7 @@ struct DriveShelf: View {
                 Task { await activate(file, asCopy: !file.canEdit) }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "doc.text")
-                        .frame(width: 26).foregroundStyle(FolioStyle.muted)
+                    FolioIcon("doc.text", size: 27)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(file.name).font(.subheadline.weight(.semibold)).lineLimit(2)
                         if !file.canDownload || !file.canEdit {
@@ -179,7 +187,7 @@ struct DriveShelf: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.forward").font(.caption)
+                    FolioIcon("chevron.forward", size: 12)
                 }
                 .padding(.vertical, 5)
                 .frame(minHeight: 48)
@@ -192,7 +200,7 @@ struct DriveShelf: View {
                 Menu {
                     Button("Import a copy") { Task { await activate(file, asCopy: true) } }
                 } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                    FolioIcon("ellipsis", size: 17).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
                 .disabled(busy)

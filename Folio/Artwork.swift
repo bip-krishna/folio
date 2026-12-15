@@ -27,7 +27,11 @@ struct BookCover: View {
             .frame(maxWidth: .infinity)
             .background { CoverPattern(cover: book.cover) }
             .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(FolioStyle.ink.opacity(0.30), lineWidth: 0.9) }
+            .overlay {
+                RoundedRectangle(cornerRadius: 9).strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.94), FolioStyle.ink.opacity(0.10), FolioStyle.ink.opacity(0.31)],
+                                   startPoint: .top, endPoint: .bottom), lineWidth: 1.4)
+            }
             .background {
                 RoundedRectangle(cornerRadius: 9).fill(FolioStyle.sheet)
                     .overlay { RoundedRectangle(cornerRadius: 9).stroke(FolioStyle.line) }
@@ -36,7 +40,7 @@ struct BookCover: View {
             .overlay(alignment: .leading) { NotebookRings().frame(width: 17).offset(x: -3) }
             .shadow(color: FolioStyle.ink.opacity(0.08), radius: 2, x: 1, y: 4)
             HStack(spacing: 4) {
-                Image(systemName: book.link != nil ? "link" : "doc.on.doc").imageScale(.small)
+                FolioIcon(book.link != nil ? "link" : "doc.on.doc.fill", size: 13)
                 Text("\(book.pages.count) \(book.pages.count == 1 ? "page" : "pages")")
             }.font(.caption).foregroundStyle(FolioStyle.muted).padding(.leading, 4)
         }.foregroundStyle(FolioStyle.ink)

@@ -16,10 +16,7 @@ struct FolioWordmark: View {
                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     }.frame(height: 8).offset(y: 3).accessibilityHidden(true)
                 }
-            Image(systemName: "sparkles")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(FolioStyle.accent).rotationEffect(.degrees(8))
-                .accessibilityHidden(true)
+            FolioIcon("sparkles", size: 21).rotationEffect(.degrees(8))
         }.padding(.bottom, 5)
     }
 }
@@ -39,7 +36,7 @@ private struct PaperSwatch: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 9).fill(color)
+            Color.clear.folioRelief(RoundedRectangle(cornerRadius: 13), color: color)
             Canvas { context, size in
                 let stroke = GraphicsContext.Shading.color(stock == .midnight ? FolioStyle.sky : FolioStyle.muted.opacity(0.56))
                 var lines = Path()
@@ -72,6 +69,7 @@ private struct PaperSwatch: View {
                     .rotationEffect(.degrees(-7)).offset(y: -2)
             }
             .rotationEffect(.degrees(stock == .grid || stock == .plain ? -6 : 5))
+            .shadow(color: FolioStyle.ink.opacity(0.25), radius: 1.5, x: 1, y: 2)
         }
         .accessibilityHidden(true)
     }
@@ -83,25 +81,29 @@ struct PaperOptions: View {
     let choose: (Stock) -> Void
 
     var body: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 2 : 4)
+        let count = textSize.isAccessibilitySize ? 2 : Stock.allCases.count
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: count)
         LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
             ForEach(Stock.allCases) { paper in
                 let isChosen = selected == paper
                 Button { choose(paper) } label: {
                     VStack(spacing: 6) {
                         PaperSwatch(stock: paper)
-                            .frame(height: 42)
+                            .frame(height: 52)
                             .overlay {
                                 if isChosen {
-                                    RoundedRectangle(cornerRadius: 9)
+                                    RoundedRectangle(cornerRadius: 13)
                                         .strokeBorder(FolioStyle.ink, lineWidth: 2)
                                 }
                             }
                         Text(paper.label).font(.caption.weight(.semibold)).multilineTextAlignment(.center)
+                            .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity)
                     }
                     .foregroundStyle(FolioStyle.ink).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(FolioPress())
                 .accessibilityIdentifier("paper-" + paper.rawValue)
                 .accessibilityLabel(selected == nil ? "New notebook with \(paper.label.lowercased()) paper" : "\(paper.label) paper")
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -129,21 +131,20 @@ struct NewBook: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button("Cancel") { dismiss() }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-                    .frame(minHeight: 44)
+                Button { dismiss() } label: {
+                    Text("Cancel").padding(.horizontal, 15).frame(minHeight: 40)
+                        .folioGlass(Capsule(), interactive: true)
+                }.buttonStyle(FolioPress()).keyboardShortcut(.cancelAction)
                 Spacer()
                 Button { save(title, cover, stock) } label: {
                     Text("Create").font(.subheadline.bold())
-                        .padding(.horizontal, 20).frame(minHeight: 38)
-                        .background(FolioStyle.blush, in: Capsule())
-                        .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.3)) }
+                        .padding(.horizontal, 20).frame(minHeight: 40)
+                        .folioGlass(Capsule(), tint: FolioStyle.blush, interactive: true)
                 }
-                .buttonStyle(.plain).keyboardShortcut(.defaultAction).disabled(!canSave)
-                .opacity(canSave ? 1 : 0.55)
+                .buttonStyle(FolioPress()).keyboardShortcut(.defaultAction).disabled(!canSave)
             }
+            .folioGlassGroup()
             .padding(.horizontal, 22).padding(.vertical, 8)
-            .background(FolioStyle.sheet)
-            Divider().overlay(FolioStyle.line)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Text("New notebook")
@@ -152,21 +153,20 @@ struct NewBook: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Title").font(.headline)
                         HStack {
-                            Image(systemName: "pencil").foregroundStyle(FolioStyle.muted)
+                            FolioIcon("pencil", size: 24)
                             TextField("Notebook title", text: $title).textFieldStyle(.plain)
                                 .accessibilityIdentifier("notebookTitle").focused($editingTitle)
                                 .onSubmit { if canSave { save(title, cover, stock) } }
                         }
                         .padding(.horizontal, 12).frame(minHeight: 44)
-                        .background(FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(FolioStyle.line) }
+                        .folioGlass(RoundedRectangle(cornerRadius: 16))
                     }
                     VStack(alignment: .leading, spacing: 11) {
-                        Label("Cover", systemImage: "book.closed").font(.headline)
+                        Label { Text("Cover") } icon: { FolioIcon("book.closed", size: 24) }.font(.headline)
                         coverOptions
                     }
                     VStack(alignment: .leading, spacing: 11) {
-                        Label("Paper", systemImage: "square.stack.3d.up").font(.headline)
+                        Label { Text("Paper") } icon: { FolioIcon("square.stack.3d.up", size: 24) }.font(.headline)
                         PaperOptions(selected: stock) { stock = $0 }
                     }
                 }
@@ -174,7 +174,7 @@ struct NewBook: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(FolioStyle.cream)
+        .background { FolioBackdrop() }
         .foregroundStyle(FolioStyle.ink)
         .environment(\.colorScheme, .light)
         #if os(macOS)
@@ -197,21 +197,16 @@ struct NewBook: View {
                             FolioSticker(cover: option)
                                 .padding(8)
                                 .frame(maxWidth: .infinity).frame(height: 60)
-                                .background(option.tint, in: RoundedRectangle(cornerRadius: 10))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .strokeBorder(isChosen ? FolioStyle.ink : FolioStyle.line, lineWidth: isChosen ? 2 : 1)
-                                }
+                                .folioRelief(RoundedRectangle(cornerRadius: 13), color: option.tint, selected: isChosen)
                             if isChosen {
-                                Image(systemName: "checkmark.circle.fill").font(.caption)
-                                    .foregroundStyle(FolioStyle.sheet, FolioStyle.ink).padding(4)
+                                FolioIcon("checkmark.circle.fill", size: 16).padding(4)
                             }
                         }
                         Text(option.label).font(.caption.weight(.semibold))
                     }
                     .foregroundStyle(FolioStyle.ink).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel(option.label + " cover")
+                .buttonStyle(FolioPress()).accessibilityLabel(option.label + " cover")
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
