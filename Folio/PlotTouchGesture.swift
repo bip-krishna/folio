@@ -40,7 +40,7 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
     private var center = CGPoint.zero
     private var span: CGFloat = 0
     private var translation = CGSize.zero
-    private var magnification: CGFloat = 1
+    private var viewport: PlotViewport?
     private var tapped = false
     private var singleTouch = true
 
@@ -88,6 +88,7 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
                 return
             }
             plot = selected
+            viewport = selected.viewport
         }
         for touch in incoming {
             if fingers.count < 2 { fingers.append(touch) } else { ignore(touch, for: event) }
@@ -98,19 +99,21 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
 
     private func advance() {
         let (next, distance) = geometry()
+        if span > 1, distance > 1, distance != span, let plot, let viewport {
+            let anchor = plot.pinchAnchor(at: center, translation: translation)
+            self.viewport = viewport.magnified(by: distance / span, at: anchor)
+        }
         translation.width += next.x - center.x
         translation.height += next.y - center.y
-        if span > 1, distance > 1, let plot {
-            magnification = min(plot.range / 0.25, max(plot.range / 1000, magnification * distance / span))
-        }
         (center, span) = (next, distance)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard !fingers.isEmpty else { return }
+        guard !fingers.isEmpty, let plot else { return }
         advance()
         if state == .possible {
-            if hypot(translation.width, translation.height) > 2 || abs(magnification - 1) > 0.015 { state = .began }
+            let factor = plot.range / (viewport?.limit ?? plot.range)
+            if hypot(translation.width, translation.height) > 2 || abs(factor - 1) > 0.015 { state = .began }
         } else if state == .began || state == .changed { state = .changed }
     }
 
@@ -135,13 +138,16 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
     }
 
     @objc private func deliver() {
-        guard let plot else { return }
+        guard let plot, let viewport else { return }
+        func change() -> PlotChange {
+            plot.change(translation: translation, limit: viewport.limit, center: viewport.center)
+        }
         switch state {
         case .began, .changed:
-            onUpdate?(.preview(plot.transform(translation: translation, magnification: magnification)))
+            onUpdate?(.preview(change()))
         case .ended:
             if tapped { onUpdate?(.open(plot)) }
-            else { onUpdate?(.commit(plot.transform(translation: translation, magnification: magnification))) }
+            else { onUpdate?(.commit(change())) }
         case .cancelled: onUpdate?(.cancel(plot.linkID))
         default: break
         }
@@ -152,7 +158,7 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
         plot = nil
         fingers.removeAll()
         translation = .zero
-        magnification = 1
+        viewport = nil
         tapped = false
         singleTouch = true
     }

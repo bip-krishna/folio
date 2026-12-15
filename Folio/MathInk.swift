@@ -184,6 +184,7 @@ enum MathHandwriting {
         }
         let right = await candidates(row.rightSide)
         let rightLayout = await laidOut(row.rightSide)
+        guard !Task.isCancelled else { return MathReading(native: nil, optical: nil) }
         func join(_ lhs: String?, _ rhs: String?) -> String? {
             guard let lhs, let rhs else { return nil }
             return lhs + " = " + rhs
@@ -199,8 +200,9 @@ enum MathHandwriting {
         if PageMath(split.input) != nil && !split.needsReview { return split }
         // A loosely written letter often reads better in the context of the full equation.
         let whole = await candidates(row.source)
+        guard !Task.isCancelled else { return split }
+        let readings = whole.optical + [whole.native].compactMap { $0 }
         if hasLayout {
-            let readings = whole.optical + [whole.native].compactMap { $0 }
             let completed = readings.flatMap { reading -> [String] in
                 let sides = reading.components(separatedBy: "=").map { $0.trimmingCharacters(in: .whitespaces) }
                 guard sides.count == 2 else { return [] }
@@ -216,7 +218,6 @@ enum MathHandwriting {
         let leftPower = lhs.first { $0.contains("^") }
         let rightPower = rhs.first { $0.contains("^") }
         if leftPower != nil || rightPower != nil {
-            let readings = whole.optical + [whole.native].compactMap { $0 }
             let completed = readings.compactMap { reading -> String? in
                 let sides = reading.components(separatedBy: "=").map { $0.trimmingCharacters(in: .whitespaces) }
                 guard sides.count == 2 else { return nil }
@@ -353,6 +354,7 @@ enum MathHandwriting {
     }
 
     private static func recognize(_ marks: [Mark], tightCrop: Bool = false) async -> (native: String?, optical: [String]) {
+        guard !Task.isCancelled else { return (nil, []) }
         var native: String?
         if #available(iOS 27.0, macOS 27.0, *) {
             let glyphs = marks.flatMap { $0.pencilDrawing?.strokes ?? [] }
@@ -365,7 +367,7 @@ enum MathHandwriting {
         guard !Task.isCancelled else { return (native, []) }
         var optical = readWithVision(marks, padding: tightCrop ? 3 : 9)
         // Single glyphs can fall below Vision's text detection threshold in a padded image.
-        if optical.isEmpty && marks.count <= 4 {
+        if !Task.isCancelled && optical.isEmpty && marks.count <= 4 {
             optical = readWithVision(marks, padding: tightCrop ? 9 : 3)
         }
         return (native, optical)

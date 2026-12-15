@@ -46,7 +46,8 @@ struct MathEquationTests {
     @Test(arguments: [
         ("v = t²", 2.0, 4.0), ("y = exp(x)", 0.0, 1.0), ("y = log10(x)", 10.0, 1.0),
         ("y = ln(x)", 1.0, 0.0), ("y = cbrt(x)", -8.0, -2.0), ("y = acos(x)", 0.0, Double.pi / 2),
-        ("y = sinh(x)", 0.0, 0.0), ("y = log2(x)", 8.0, 3.0)
+        ("y = sinh(x)", 0.0, 0.0), ("y = log2(x)", 8.0, 3.0),
+        ("y = log2(x)^2", 8.0, 9.0), ("v = log10(t)²", 100.0, 4.0)
     ])
     func evaluatesGraphFunctions(input: String, x: Double, expected: Double) throws {
         let function = try #require(PageMath(input)?.graph)

@@ -587,8 +587,9 @@ struct Editor: View {
                                 let corner = tile.paperOrigin
                                 let local = CGPoint(x: world.x - corner.x, y: world.y - corner.y)
                                 let leaf = sheet(at: index)
+                                let offset = CGSize(width: corner.x - bounds.minX, height: corner.y - bounds.minY)
                                 return graphLinks(on: leaf).last(where: { $0.graph?.bounds.contains(local) == true })
-                                    .flatMap { NotebookPlot($0, on: leaf) }
+                                    .flatMap { NotebookPlot($0, on: leaf, inputOffset: offset) }
                             }, onPlotTouch: handlePlotTouch)
                 .allowsHitTesting(tool.isInkTool || (tool == .hand && hasGraphs))
                 .accessibilityHidden(true)

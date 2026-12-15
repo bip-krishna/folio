@@ -102,8 +102,11 @@ enum MathCalculation {
         guard depth == 0 else { return nil }
         if step == 1 { return at..<cursor }
         let nameEnd = skippingSpaces(in: characters, from: cursor, step: step)
-        if index.contains(nameEnd), characters[nameEnd].isLetter,
-           let name = operand(in: characters, starting: nameEnd, step: step) {
+        // A complete function call is the base, including names such as log2
+        // and log10. A preceding numeric coefficient is a separate operand.
+        if index.contains(nameEnd), bare(characters[nameEnd]),
+           let name = operand(in: characters, starting: nameEnd, step: step),
+           characters[name.lowerBound].isLetter {
             cursor = name.lowerBound - 1
         }
         return (cursor + 1)..<(at + 1)

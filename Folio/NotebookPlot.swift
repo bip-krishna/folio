@@ -8,13 +8,15 @@ struct NotebookPlot {
     let range: Double
     let center: CGPoint
     let bounds: CGRect
+    private let inputOffset: CGSize
     private let function: MathFunction
     private let original: [Mark]
     private let pageSize: CGSize
     private let dark: Bool
 
-    init?(_ link: LiveMathLink, on page: Leaf) {
+    init?(_ link: LiveMathLink, on page: Leaf, inputOffset: CGSize = .zero) {
         guard link.state == .current, let output = link.graph, !output.ids.isEmpty,
+              PlotScale.bounds.contains(link.plotLimit), Leaf.plotSide(on: page.size) >= 80,
               let function = PageMath(link.expression)?.graph else { return nil }
         let marks = (page.ink ?? []).filter { output.ids.contains($0.id) }
         guard marks.count == output.ids.count else { return nil }
@@ -24,10 +26,24 @@ struct NotebookPlot {
         range = link.plotLimit
         center = link.plotCenter ?? .zero
         bounds = output.bounds
+        self.inputOffset = inputOffset
         original = marks
         self.function = function
         pageSize = page.size
         dark = page.stock == .midnight && page.pdfPage == nil
+    }
+
+    var viewport: PlotViewport { PlotViewport(limit: range, center: center) }
+
+    /// Match the graph inspector's coordinates. The touch surface can start
+    /// between tiles, and the paper square may already have moved in this drag.
+    func pinchAnchor(at point: CGPoint, translation: CGSize) -> CGPoint {
+        let origin = Self.origin(for: bounds.size, at: CGPoint(x: bounds.minX + translation.width,
+                                                               y: bounds.minY + translation.height), on: pageSize)
+        let radius = Leaf.plotSide(on: pageSize) / 2 - MathPlot.paperInset
+        let x = (point.x - inputOffset.width - origin.x - bounds.width / 2) / radius
+        let y = (origin.y + bounds.height / 2 + inputOffset.height - point.y) / radius
+        return CGPoint(x: min(1, max(-1, x)), y: min(1, max(-1, y)))
     }
 
     func transform(translation: CGSize, magnification: CGFloat) -> PlotChange {
@@ -46,10 +62,14 @@ struct NotebookPlot {
     static func place(_ strokes: [Mark], at target: CGPoint, on page: CGSize) -> [Mark] {
         let bounds = MathInkRow.bounds(of: strokes)
         guard !bounds.isNull else { return [] }
-        let x = max(4, min(target.x, page.width - bounds.width - 4))
-        let y = max(4, min(target.y, page.height - bounds.height - 4))
-        let offset = CGSize(width: x - bounds.minX, height: y - bounds.minY)
+        let position = origin(for: bounds.size, at: target, on: page)
+        let offset = CGSize(width: position.x - bounds.minX, height: position.y - bounds.minY)
         return offset == .zero ? strokes : strokes.map { $0.translated(by: offset) }
+    }
+
+    private static func origin(for size: CGSize, at target: CGPoint, on page: CGSize) -> CGPoint {
+        CGPoint(x: max(4, min(target.x, page.width - size.width - 4)),
+                y: max(4, min(target.y, page.height - size.height - 4)))
     }
 }
 
