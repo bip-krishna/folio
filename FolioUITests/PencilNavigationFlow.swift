@@ -125,6 +125,15 @@ final class PencilNavigationFlow: XCTestCase {
             XCTAssertTrue(app.buttons["inkTip-calligraphy"].isSelected)
             XCTAssertTrue(app.sliders["inkNibAngle"].isHittable)
             XCTAssertTrue(app.switches["inkBarrelRoll"].firstMatch.isHittable)
+            let smoothing = app.buttons["inkStabilize"]
+            XCTAssertTrue(smoothing.isHittable)
+            smoothing.tap()
+            app.buttons["High"].tap()
+            XCTAssertEqual(smoothing.value as? String, "High")
+            let capture = XCTAttachment(screenshot: app.screenshot())
+            capture.name = "Calligraphy options"
+            capture.lifetime = .keepAlways
+            add(capture)
             app.buttons["doneInkOptions"].tap()
         } else {
             app.buttons["wheel-Fountain"].tap()
@@ -134,6 +143,10 @@ final class PencilNavigationFlow: XCTestCase {
         app.buttons["wheel-Dashed"].tap()
         write(at: 0.19)
         XCTAssertEqual(paper.label, "Drawing surface, 2 strokes")
+        let dashed = XCTAttachment(screenshot: app.screenshot())
+        dashed.name = "Patterned calligraphy"
+        dashed.lifetime = .keepAlways
+        add(dashed)
         openWheel(app)
         app.buttons["wheel-Pen tips"].tap()
         app.buttons["wheel-Undo"].tap()
@@ -150,7 +163,11 @@ final class PencilNavigationFlow: XCTestCase {
         XCTAssertTrue((options.value as? String)?.contains("10 pt") == true)
         options.tap()
         XCTAssertTrue(app.buttons["inkStyle-dashed"].isSelected)
+        XCTAssertEqual(app.buttons["inkStabilize"].value as? String, "Off")
         app.buttons["doneInkOptions"].tap()
+        openWheel(app)
+        app.buttons["wheel-Pen"].tap()
+        XCTAssertTrue((options.value as? String)?.contains("48 pt") == true)
         app.buttons["Highlight"].tap()
         options.tap()
         XCTAssertTrue(app.buttons["inkStyle-solid"].isSelected)

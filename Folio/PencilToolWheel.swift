@@ -6,6 +6,7 @@ struct PencilToolWheel: View {
     @Binding var pigment: Pigment
     @Binding var nib: CGFloat
     @Binding var penTip: InkPenTip
+    let lastPen: InkPenTip
     let history: PencilHistory
     let anchor: UnitPoint
     let inspect: (PencilPalette) -> Void
@@ -52,7 +53,7 @@ struct PencilToolWheel: View {
                     }
                     .position(slot(index, of: choices.count + 1, diameter: diameter))
                 }
-                button("All ink colors", symbol: "ellipsis") { inspect(.colors) }
+                button("All ink colors", symbol: "ellipsis") { openInspector(.colors) }
                     .position(slot(choices.count, of: choices.count + 1, diameter: diameter))
             case .widths:
                 ForEach(Array(PenWidth.allCases.enumerated()), id: \.element) { index, width in
@@ -65,10 +66,10 @@ struct PencilToolWheel: View {
                     }
                     .position(slot(index, of: 4, diameter: diameter, titled: true))
                 }
-                button("Brush options", symbol: "slider.horizontal.3") { inspect(.attributes) }
+                button("Brush options", symbol: "slider.horizontal.3") { openInspector(.attributes) }
                     .position(slot(3, of: 4, diameter: diameter))
             }
-            hub
+            hub.offset(y: ring == .tips ? 6 : 0)
         }
         .frame(width: diameter, height: diameter)
         .buttonStyle(.plain)
@@ -81,7 +82,8 @@ struct PencilToolWheel: View {
 
     @ViewBuilder private func toolButtons(_ diameter: CGFloat) -> some View {
         let count = tools.count + 6
-        let tip = penTip == .pencil ? InkPenTip.pen : penTip
+        let writingTip = InkPenTip.available.contains(lastPen) && lastPen != .pencil ? lastPen : .monoline
+        let tip = penTip == .pencil ? writingTip : penTip
         button("Pen", symbol: tip.symbol, selected: tool == .pen && penTip != .pencil) { choose(tip) }
             .position(slot(0, of: count, diameter: diameter))
         button("Pencil", symbol: InkPenTip.pencil.symbol, selected: tool == .pen && penTip == .pencil) { choose(.pencil) }
@@ -93,7 +95,7 @@ struct PencilToolWheel: View {
             }
             .position(slot(index + 2, of: count, diameter: diameter))
         }
-        button("Brush options", symbol: "slider.horizontal.3") { inspect(.attributes) }
+        button("Brush options", symbol: "slider.horizontal.3") { openInspector(.attributes) }
             .position(slot(count - 4, of: count, diameter: diameter))
         button("Line style", symbol: "line.diagonal", sample: lineStyle.wrappedValue) { ring = .styles }
             .position(slot(count - 3, of: count, diameter: diameter))
@@ -101,6 +103,11 @@ struct PencilToolWheel: View {
             .position(slot(count - 2, of: count, diameter: diameter))
         button("Ink color", symbol: "paintpalette", swatch: pigment) { ring = .colors }
             .position(slot(count - 1, of: count, diameter: diameter))
+    }
+
+    private func openInspector(_ kind: PencilPalette) {
+        tool = brush
+        inspect(kind)
     }
 
     private func choose(_ tip: InkPenTip) {

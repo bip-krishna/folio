@@ -63,7 +63,8 @@ struct NativeInkCanvas: UIViewRepresentable {
         }
         let brush = tool.isInkTool ? Brush(highlighted: tool == .highlight, pigment: pigment, width: nib, tip: penTip,
                                            style: preferences.style(for: tool).wrappedValue,
-                                           angle: preferences.angle * .pi / 180, followsRoll: preferences.followRoll) : nil
+                                           angle: preferences.angle * .pi / 180, followsRoll: preferences.followRoll,
+                                           smoothing: preferences.smoothing(for: tool, tip: penTip).wrappedValue) : nil
         surface.configureTip(brush, scale: scale)
         if let brush { coordinator.select(brush, on: canvas) }
     }
@@ -176,6 +177,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         var style: InkLineStyle = .solid
         var angle: CGFloat = .pi / 6
         var followsRoll = true
+        var smoothing = InkSmoothing.off
 
         var isCalligraphy: Bool { !highlighted && tip == .calligraphy }
 
@@ -200,6 +202,10 @@ struct NativeInkCanvas: UIViewRepresentable {
         }
 
         var nativeTool: PKInkingTool { inkingTool(roll: 0) }
+
+        func finish(_ stroke: PKStroke) -> PKStroke {
+            style.apply(to: stroke.stabilized(smoothing), width: inkWidth)
+        }
 
         func inkingTool(roll: CGFloat) -> PKInkingTool {
             let color = UIColor(cgColor: pigment.color)
@@ -286,7 +292,7 @@ struct NativeInkCanvas: UIViewRepresentable {
                 }
                 let settings = index.map { toolStarts[$0].brush } ?? brush
                 if let index { toolStarts.removeFirst(index + 1) }
-                let styled = settings.style.apply(to: stroke, width: settings.inkWidth)
+                let styled = settings.finish(stroke)
                 let mark = Mark(pencilStroke: styled, pageScale: 1, pigment: settings.pigment,
                                 width: settings.inkWidth, highlighted: stroke.ink.inkType == .marker)
                 confirmed.append(mark)

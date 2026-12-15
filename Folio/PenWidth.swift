@@ -88,6 +88,21 @@ enum InkLineStyle: String, CaseIterable {
     var title: String { rawValue.capitalized }
 }
 
+enum InkSmoothing: String, CaseIterable {
+    case off, low, medium, high
+
+    var title: String { rawValue.capitalized }
+
+    var weight: CGFloat {
+        switch self {
+        case .off: 0
+        case .low: 0.18
+        case .medium: 0.32
+        case .high: 0.45
+        }
+    }
+}
+
 /// The floating inspector, the Pencil wheel and the canvas observe the same
 /// settings. Changing the highlighter must not change the pen's next stroke.
 struct StrokePreferences: DynamicProperty {
@@ -95,6 +110,32 @@ struct StrokePreferences: DynamicProperty {
     @AppStorage("folio.highlight.lineStyle") private var marker = InkLineStyle.solid
     @AppStorage("folio.calligraphy.angle") var angle = 35.0
     @AppStorage("folio.calligraphy.followRoll") var followRoll = true
+    @AppStorage("folio.smooth.pen") private var pressure = InkSmoothing.off
+    @AppStorage("folio.smooth.monoline") private var monoline = InkSmoothing.off
+    @AppStorage("folio.smooth.fountain") private var fountain = InkSmoothing.off
+    @AppStorage("folio.smooth.pencil") private var pencil = InkSmoothing.off
+    @AppStorage("folio.smooth.calligraphy") private var calligraphy = InkSmoothing.off
+    @AppStorage("folio.smooth.crayon") private var crayon = InkSmoothing.off
+    @AppStorage("folio.smooth.watercolor") private var watercolor = InkSmoothing.off
+    @AppStorage("folio.smooth.marker") private var highlighter = InkSmoothing.off
+
+    func smoothing(for tool: Tool, tip: InkPenTip) -> Binding<InkSmoothing> {
+        if tool == .highlight { return $highlighter }
+        switch tip {
+        case .pen: return $pressure
+        case .monoline: return $monoline
+        case .fountain: return $fountain
+        case .pencil: return $pencil
+        case .calligraphy: return $calligraphy
+        case .crayon: return $crayon
+        case .watercolor: return $watercolor
+        }
+    }
+
+    func smoothAll(_ level: InkSmoothing) {
+        for tip in InkPenTip.allCases { smoothing(for: .pen, tip: tip).wrappedValue = level }
+        highlighter = level
+    }
 
     func style(for tool: Tool) -> Binding<InkLineStyle> {
         tool == .highlight ? $marker : $pen

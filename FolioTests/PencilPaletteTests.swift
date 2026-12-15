@@ -59,6 +59,55 @@ struct PencilPaletteTests {
         }
     }
 
+    @Test func anOlderReaderCanMoveInkWithoutDroppingTheArchive() throws {
+        guard #available(iOS 26, *) else { return }
+        let brush = NativeInkCanvas.Brush(highlighted: false, pigment: .cobalt, width: 5, tip: .calligraphy)
+        let mark = Mark(pencilStroke: line(brush), pageScale: 1, pigment: .cobalt, width: 5, highlighted: false)
+        // A newer archive tells a reader to show the portable centerline.
+        func settingVersion(_ version: Int, on mark: Mark) throws -> Mark {
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(mark))
+            var record = try #require(json as? [String: Any])
+            var ink = try #require(record["extendedInk"] as? [String: Any])
+            ink["version"] = version
+            record["extendedInk"] = ink
+            return try JSONDecoder().decode(Mark.self, from: JSONSerialization.data(withJSONObject: record))
+        }
+        let fallback = try settingVersion(999, on: mark)
+        #expect(fallback.pencilDrawing == nil)
+        #expect(fallback.points == mark.points)
+        let moved = fallback.translated(by: CGSize(width: 18, height: 24))
+        let reopened = try settingVersion(4, on: moved)
+        let stroke = try #require(reopened.pencilDrawing?.strokes.first)
+        #expect(stroke.ink.inkType == .reed)
+        #expect(stroke.path.first?.location.applying(stroke.transform) == CGPoint(x: 28, y: 44))
+    }
+
+    @Test func optionalStabilizationKeepsCornersAndPressure() {
+        guard #available(iOS 26, *) else { return }
+        var brush = NativeInkCanvas.Brush(highlighted: false, pigment: .cobalt, width: 12, tip: .calligraphy)
+        let samples = [CGPoint.zero, CGPoint(x: 3, y: 0.6), CGPoint(x: 6, y: 0), CGPoint(x: 6, y: 4)]
+        let points = samples.enumerated().map { i, location in
+            PKStrokePoint(location: location, timeOffset: Double(i) / 100, size: CGSize(width: 8, height: 3),
+                          opacity: 1, force: 0.7, azimuth: 0.4, altitude: 1, secondaryScale: 0.6, threshold: 0.2)
+        }
+        let stroke = PKStroke(ink: brush.nativeTool.ink, path: PKStrokePath(controlPoints: points, creationDate: Date()))
+        #expect(brush.finish(stroke).path[1].location == stroke.path[1].location)
+        var previous = stroke.path[1].location.y
+        for level in [InkSmoothing.low, .medium, .high] {
+            brush.smoothing = level
+            let displacement = brush.finish(stroke).path[1].location.y
+            #expect(displacement < previous)
+            previous = displacement
+        }
+        let result = brush.finish(stroke)
+        #expect(result.path[1].location.y < stroke.path[1].location.y)
+        for i in [0, 2, 3] { #expect(result.path[i].location == stroke.path[i].location) }
+        #expect(result.path[1].force == stroke.path[1].force)
+        #expect(result.path[1].azimuth == stroke.path[1].azimuth)
+        #expect(result.path[1].threshold == stroke.path[1].threshold)
+        #expect(result.path.creationDate == stroke.path.creationDate)
+    }
+
     @Test func barrelRollRespectsTheAngleLockAndContact() throws {
         guard #available(iOS 26, *) else { return }
         var brush = NativeInkCanvas.Brush(highlighted: false, pigment: .cobalt, width: 5, tip: .calligraphy)

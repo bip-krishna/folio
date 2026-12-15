@@ -40,7 +40,7 @@ enum PencilPalette: String, Identifiable {
 import UIKit
 
 enum PencilCommand: Equatable {
-    case select(Tool)
+    case select(Tool, tip: InkPenTip? = nil)
     case palette(PencilPalette)
     case none
 
@@ -49,7 +49,7 @@ enum PencilCommand: Equatable {
         case .switchEraser:
             self = .select(tool == .erase ? previous ?? .pen : .erase)
         case .switchPrevious:
-            self = previous.map(Self.select) ?? .none
+            self = previous.map { .select($0) } ?? .none
         case .showColorPalette:
             self = .palette(.colors)
         case .showInkAttributes:
@@ -63,6 +63,60 @@ enum PencilCommand: Equatable {
     }
 }
 
+struct PencilSelection: Equatable {
+    let tool: Tool
+    let tip: InkPenTip?
+
+    init(_ tool: Tool, tip: InkPenTip? = nil) {
+        self.tool = tool
+        self.tip = tool == .pen ? tip : nil
+    }
+}
+
+enum PencilEvent {
+    case doubleTap, began(TimeInterval), ended(TimeInterval), cancelled
+}
+
+/// System gestures may arrive as one discrete event or as a continuous hold.
+/// Change tools on contact so the first erase can happen before release.
+struct PencilSwitch {
+    private var held: (start: TimeInterval, original: PencilSelection, temporary: PencilSelection)?
+
+    mutating func command(for event: PencilEvent, preference: UIPencilPreferredAction,
+                          current: PencilSelection, previous: PencilSelection?) -> PencilCommand {
+        switch event {
+        case .cancelled:
+            return restore(current)
+        case .ended(let time):
+            if let held {
+                if time - held.start >= 0.32 { return restore(current) }
+                self.held = nil
+                return .none
+            }
+        case .began: held = nil
+        case .doubleTap: break
+        }
+
+        let action = PencilCommand(preference: preference, tool: current.tool, previous: previous?.tool)
+        guard case .select(let tool, _) = action else {
+            if case .began = event { return .none }
+            return action
+        }
+        let destination = PencilSelection(tool, tip: previous?.tip)
+        if case .began(let time) = event {
+            held = (time, current, destination)
+        }
+        return .select(tool, tip: destination.tip)
+    }
+
+    private mutating func restore(_ current: PencilSelection) -> PencilCommand {
+        defer { held = nil }
+        guard let held, current.tool == held.temporary.tool,
+              held.temporary.tip == nil || current.tip == held.temporary.tip else { return .none }
+        return .select(held.original.tool, tip: held.original.tip)
+    }
+}
+
 private struct PencilShortcuts: ViewModifier {
     @Binding var request: PencilPaletteRequest?
     @Binding var tool: Tool
@@ -70,7 +124,11 @@ private struct PencilShortcuts: ViewModifier {
     @Binding var nib: CGFloat
     @Binding var penTip: InkPenTip
     let history: PencilHistory
-    @State private var previousTool: Tool?
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("folio.pen.lastWritingTip") private var lastPen = InkPenTip.monoline
+    @State private var previous: PencilSelection?
+    @State private var switching = PencilSwitch()
+    private var selection: PencilSelection { PencilSelection(tool, tip: penTip) }
     private var anchor: UnitPoint { request?.anchor ?? .center }
 
     private var inspector: Binding<PencilPalette?> {
@@ -83,32 +141,41 @@ private struct PencilShortcuts: ViewModifier {
         request = request?.kind == requested ? nil : PencilPaletteRequest(kind: requested, anchor: point)
     }
 
+    private func perform(_ event: PencilEvent, _ preference: UIPencilPreferredAction, _ point: UnitPoint) {
+        switch switching.command(for: event, preference: preference, current: selection, previous: previous) {
+        case .select(let next, let tip):
+            request = nil
+            if let tip { penTip = tip }
+            tool = next
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: tip?.title ?? next.rawValue.capitalized)
+            }
+        case .palette(let requested):
+            toggle(requested, at: point)
+        case .none:
+            break
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .simultaneousGesture(request?.kind == .tools ? SpatialTapGesture().onEnded { _ in
                 if request?.kind == .tools { request = nil }
             } : nil)
             .background {
-                PencilReceiver { preference, point in
-                    switch PencilCommand(preference: preference, tool: tool, previous: previousTool) {
-                    case .select(let next):
-                        request = nil
-                        tool = next
-                        if UIAccessibility.isVoiceOverRunning {
-                            UIAccessibility.post(notification: .announcement, argument: "\(next.rawValue.capitalized) tool")
-                        }
-                    case .palette(let requested):
-                        toggle(requested, at: point)
-                    case .none:
-                        break
-                    }
-                }
-                .accessibilityHidden(true)
+                PencilReceiver(perform: perform).accessibilityHidden(true)
             }
-            .onChange(of: tool) { old, _ in previousTool = old }
+            .onChange(of: selection) { old, _ in previous = old }
+            .onChange(of: penTip, initial: true) { _, next in
+                if next != .pencil, lastPen != next { lastPen = next }
+            }
+            .onChange(of: phase) { _, new in
+                if new != .active { perform(.cancelled, .ignore, .center) }
+            }
             .overlay {
                 if request?.kind == .tools {
-                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: $penTip, history: history,
+                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: $penTip,
+                                    lastPen: lastPen, history: history,
                                     anchor: anchor, inspect: { request = PencilPaletteRequest(kind: $0, anchor: anchor) },
                                     close: { request = nil })
                 }
@@ -123,7 +190,7 @@ private struct PencilShortcuts: ViewModifier {
 /// A passive surface in the editor's visible view hierarchy. Both the legacy
 /// double-tap callback and Pencil Pro events feed the same preference handler.
 private struct PencilReceiver: UIViewRepresentable {
-    var perform: (UIPencilPreferredAction, UnitPoint) -> Void
+    var perform: (PencilEvent, UIPencilPreferredAction, UnitPoint) -> Void
 
     func makeUIView(context: Context) -> ReceiverView { ReceiverView() }
 
@@ -132,7 +199,7 @@ private struct PencilReceiver: UIViewRepresentable {
     }
 
     final class ReceiverView: UIView, UIPencilInteractionDelegate {
-        var perform: ((UIPencilPreferredAction, UnitPoint) -> Void)?
+        var perform: ((PencilEvent, UIPencilPreferredAction, UnitPoint) -> Void)?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -146,18 +213,24 @@ private struct PencilReceiver: UIViewRepresentable {
         override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
 
         func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
-            perform?(UIPencilInteraction.preferredTapAction, .center)
+            perform?(.doubleTap, UIPencilInteraction.preferredTapAction, .center)
         }
 
         @available(iOS 17.5, *)
         func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
-            perform?(UIPencilInteraction.preferredTapAction, anchor(for: tap.hoverPose?.location))
+            perform?(.doubleTap, UIPencilInteraction.preferredTapAction, anchor(for: tap.hoverPose?.location))
         }
 
         @available(iOS 17.5, *)
         func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
-            guard squeeze.phase == .ended else { return }
-            perform?(UIPencilInteraction.preferredSqueezeAction, anchor(for: squeeze.hoverPose?.location))
+            let event: PencilEvent
+            switch squeeze.phase {
+            case .began: event = .began(squeeze.timestamp)
+            case .ended: event = .ended(squeeze.timestamp)
+            case .cancelled: event = .cancelled
+            default: return
+            }
+            perform?(event, UIPencilInteraction.preferredSqueezeAction, anchor(for: squeeze.hoverPose?.location))
         }
 
         private func anchor(for point: CGPoint?) -> UnitPoint {
@@ -174,21 +247,27 @@ private struct PencilPaletteView: View {
     @Binding var nib: CGFloat
     @Binding var penTip: InkPenTip
     @Environment(\.dismiss) private var dismiss
+    @State private var showAttributes = false
 
     var body: some View {
         let brush = tool.isInkTool ? tool : .pen
+        let colorsOnly = kind == .colors && !showAttributes
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(kind == .attributes ? brush.brushName + " options" : kind.rawValue)
+                Text(colorsOnly ? kind.rawValue : brush.brushName + " options")
                     .font(FolioStyle.display(22))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }.foregroundStyle(FolioStyle.accent)
             }
             InkInspector(tool: brush, pigment: $pigment, nib: $nib, penTip: $penTip,
-                         colorsOnly: kind == .colors, pickedColor: {
-                if kind == .colors { dismiss() }
+                         colorsOnly: colorsOnly, pickedColor: {
+                if colorsOnly { dismiss() }
             })
+            if colorsOnly {
+                Button("Width and line style", systemImage: "slider.horizontal.3") { showAttributes = true }
+                    .frame(minHeight: 44)
+            }
         }
         .font(.system(.subheadline, design: .rounded))
         .buttonStyle(.plain)

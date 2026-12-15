@@ -74,6 +74,7 @@ struct InkInspector: View {
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
+                smoothingMenu
             }
             #endif
 
@@ -118,6 +119,33 @@ struct InkInspector: View {
         }
         .font(.system(.subheadline, design: .rounded))
         .buttonStyle(.plain)
+    }
+
+    private var smoothingMenu: some View {
+        let level = preferences.smoothing(for: tool, tip: penTip)
+        return Menu {
+            Picker("Smooth on lift", selection: level) {
+                ForEach(InkSmoothing.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            Divider()
+            Button("Use \(level.wrappedValue.title) for all brushes") {
+                preferences.smoothAll(level.wrappedValue)
+            }
+        } label: {
+            HStack {
+                Text("Smooth on lift").fontWeight(.medium)
+                Spacer()
+                Text(level.wrappedValue.title).foregroundStyle(FolioStyle.accent)
+                Image(systemName: "chevron.up.chevron.down").font(.caption.bold())
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Smooth on lift")
+        .accessibilityValue(level.wrappedValue.title)
+        .accessibilityIdentifier("inkStabilize")
     }
 
     private func sectionTitle(_ title: String) -> some View {
