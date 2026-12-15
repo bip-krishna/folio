@@ -397,11 +397,11 @@ enum MathHandwriting {
         return readings.map(\.text)
     }
 
-    private static func handwritingImage(_ marks: [Mark], padding: CGFloat) -> CGImage? {
+    static func handwritingImage(_ marks: [Mark], padding: CGFloat, limit: CGSize = CGSize(width: 650, height: 140)) -> CGImage? {
         let bounds = MathInkRow.bounds(of: marks).insetBy(dx: -padding, dy: -padding).integral
         guard !bounds.isNull, bounds.width > 0, bounds.height > 0,
-              bounds.width <= 650, bounds.height <= 140 else { return nil }
-        let scale = min(6, 1800 / bounds.width)
+              bounds.width <= limit.width, bounds.height <= limit.height else { return nil }
+        let scale = min(6, 1800 / bounds.width, 1200 / bounds.height)
         guard let ctx = CGContext(data: nil, width: Int(ceil(bounds.width * scale)),
                                   height: Int(ceil(bounds.height * scale)), bitsPerComponent: 8,
                                   bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
