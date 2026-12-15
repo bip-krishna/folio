@@ -102,6 +102,41 @@ struct DriveFilesTests {
         try await drive.write(Data(), digest: original, baseline: Data(), to: "sample_123", token: "test")
         #expect(await patched.value == 1)
     }
+
+    @Test func largePDFUsesTheOriginalFileAndChecksTheFinalReceipt() async throws {
+        let data = Data(repeating: 42, count: 5_000_001)
+        let digest = LinkedPDF.digest(data)
+        let original = LinkedPDF.digest(Data("source".utf8))
+        let session = "https://upload.googleapis.com/upload/drive/v3/files/notes?upload_id=session"
+        let writes = CallCount()
+        let drive = DriveFiles { request in
+            let url = try #require(request.url)
+            switch request.httpMethod {
+            case "GET":
+                #expect(url.path == "/drive/v3/files/notes")
+                return try response(request, body: #"{"id":"notes","name":"Notes.pdf","mimeType":"application/pdf","sha256Checksum":"\#(hex(original))","capabilities":{"canModifyContent":true}}"#)
+            case "PATCH":
+                #expect(url.path == "/upload/drive/v3/files/notes")
+                #expect(url.query?.contains("uploadType=resumable") == true)
+                #expect(request.value(forHTTPHeaderField: "X-Upload-Content-Length") == String(data.count))
+                return try response(request, body: "", headers: ["Location": session])
+            case "PUT":
+                #expect(url.absoluteString == session)
+                #expect(request.httpBody == data)
+                #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/pdf")
+                await writes.increment()
+                let receipt = await writes.value == 1 ? digest : original
+                return try response(request, body: #"{"id":"notes","sha256Checksum":"\#(hex(receipt))"}"#)
+            default:
+                throw DriveIssue.invalidResponse
+            }
+        }
+        try await drive.write(data, digest: digest, baseline: original, to: "notes", token: "test")
+        await #expect(throws: DriveIssue.self) {
+            try await drive.write(data, digest: digest, baseline: original, to: "notes", token: "test")
+        }
+        #expect(await writes.value == 2)
+    }
 }
 
 private actor CallCount {
