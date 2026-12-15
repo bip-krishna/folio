@@ -108,7 +108,7 @@ private struct PencilShortcuts: ViewModifier {
             .onChange(of: tool) { old, _ in previousTool = old }
             .overlay {
                 if request?.kind == .tools {
-                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: penTip, history: history,
+                    PencilToolWheel(tool: $tool, pigment: $pigment, nib: $nib, penTip: $penTip, history: history,
                                     anchor: anchor, inspect: { request = PencilPaletteRequest(kind: $0, anchor: anchor) },
                                     close: { request = nil })
                 }
