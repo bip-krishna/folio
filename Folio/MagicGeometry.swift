@@ -6,44 +6,60 @@ import CoreGraphics
 struct MagicSelection {
     let marks: [Mark]
     let labels: [String]
+    let labelBounds: CGRect
+    var isEmpty: Bool { marks.isEmpty && labels.isEmpty }
+
+    @concurrent static func analyze(trace: [CGPoint], sheets: [(leaf: Leaf, origin: CGPoint)],
+                                    tapRadius: CGFloat) async -> (Self, MagicCorrection?) {
+        let selection = Self(trace: trace, sheets: sheets, tapRadius: tapRadius)
+        return (selection, Task.isCancelled ? nil : MagicCorrection.fit(selection.marks))
+    }
 
     init(trace: [CGPoint], sheets: [(leaf: Leaf, origin: CGPoint)], tapRadius: CGFloat) {
         let path = Self.outline(trace)
         let box = path.boundingBoxOfPath
         let tap = max(box.width, box.height) <= tapRadius
-        var seen = Set<UUID>()
+        // A linked stroke can have another copy on the far side of a seam.
+        var excluded = Set<UUID>()
+        for (leaf, _) in sheets {
+            for link in leaf.mathLinks ?? [] {
+                excluded.formUnion(link.source)
+                if let ids = link.answer?.ids { excluded.formUnion(ids) }
+                if let ids = link.graph?.ids { excluded.formUnion(ids) }
+            }
+        }
         var chosen = [Mark]()
         var text = [String]()
+        var textBounds = CGRect.null
         for (leaf, origin) in sheets {
+            if Task.isCancelled { break }
             let offset = CGSize(width: origin.x, height: origin.y)
             let local = box.offsetBy(dx: -origin.x, dy: -origin.y).insetBy(dx: -tapRadius, dy: -tapRadius)
             guard local.intersects(CGRect(origin: .zero, size: leaf.size)) else { continue }
-            var linked = Set<UUID>()
-            for link in leaf.mathLinks ?? [] {
-                linked.formUnion(link.source)
-                if let ids = link.answer?.ids { linked.formUnion(ids) }
-                if let ids = link.graph?.ids { linked.formUnion(ids) }
-            }
-            for mark in leaf.ink ?? [] where !mark.highlighted && mark.generatedMath != true && !linked.contains(mark.id) {
-                guard !mark.points.isEmpty, !seen.contains(mark.id),
+            for mark in leaf.ink ?? [] where !mark.highlighted && mark.generatedMath != true && !excluded.contains(mark.id) {
+                guard !mark.points.isEmpty,
                       local.intersects(mark.centerlineBounds.insetBy(dx: -1, dy: -1)) else { continue }
                 if tap, let start = trace.first {
                     guard mark.hits(CGPoint(x: start.x - origin.x, y: start.y - origin.y), tolerance: tapRadius) else { continue }
                 } else {
                     guard mark.points.allSatisfy({ path.contains(CGPoint(x: $0.x + origin.x, y: $0.y + origin.y), using: .evenOdd) }) else { continue }
                 }
-                seen.insert(mark.id)
+                excluded.insert(mark.id)
                 chosen.append(mark.translated(by: offset))
             }
             for block in leaf.allText {
                 let area = leaf.occupiedArea(for: block).offsetBy(dx: origin.x, dy: origin.y)
-                if tap ? area.contains(trace.first ?? .zero) : path.contains(CGPoint(x: area.midX, y: area.midY), using: .evenOdd) {
+                let corners = [area.origin, CGPoint(x: area.maxX, y: area.minY),
+                               CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)]
+                if tap ? area.contains(trace.first ?? .zero) : corners.allSatisfy({ path.contains($0, using: .evenOdd) }) {
                     text.append(block.text)
+                    textBounds = textBounds.union(area)
                 }
             }
         }
         marks = tap ? Array(chosen.suffix(1)) : chosen
         labels = text
+        labelBounds = textBounds
     }
 
     /// Dragging diagonally is a rectangular alternative to tracing a circle.
@@ -83,6 +99,21 @@ struct MagicCorrection {
     let strokes: [Mark]
     var ids: Set<UUID> { Set(strokes.map(\.id)) }
 
+    /// Replace ink in place, preserving the stacking order of annotations and
+    /// highlights. A straightened stroke may enter or leave a canvas section.
+    func applying(to original: Leaf, pieces: [Mark]? = nil) -> Leaf {
+        let local = pieces ?? strokes
+        var remaining = Dictionary(uniqueKeysWithValues: local.map { ($0.id, $0) })
+        let changed = ids
+        var page = original
+        var ink = (original.ink ?? []).compactMap { mark in
+            changed.contains(mark.id) ? remaining.removeValue(forKey: mark.id) : mark
+        }
+        ink.append(contentsOf: local.filter { remaining[$0.id] != nil })
+        page.ink = ink
+        return page
+    }
+
     /// Use ordinary editable vector ink. Keeping the source IDs lets a single
     /// correction replace every copy of a seam-crossing stroke.
     private static func redraw(_ mark: Mark, _ points: [CGPoint]) -> Mark {
@@ -97,7 +128,8 @@ struct MagicCorrection {
         }
         // A grid can start as a single rough perimeter or four separate sides.
         let outline = marks.filter { isBox($0) }.max { area($0) < area($1) }
-        if let grid = grid(lines, outline: outline) { return grid }
+        if let grid = grid(lines, outline: nil) { return grid }
+        if let outline, let grid = grid(lines, outline: outline) { return grid }
         guard marks.count == 1, let only = marks.first, let sample = closedSample(only) else { return nil }
         let box = only.centerlineBounds
         if outline != nil { return Self(kind: .rectangle, strokes: [redraw(only, rectangle(box))]) }

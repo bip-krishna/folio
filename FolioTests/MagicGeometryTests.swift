@@ -35,6 +35,25 @@ struct MagicGeometryTests {
         #expect(fit.strokes[0].points.first == fit.strokes[0].points.last)
     }
 
+    @Test func keepsHandwrittenBoxesHighlightsAndLayerOrderInsideTheGrid() throws {
+        let box = mark([(108, 61), (136, 61), (136, 85), (108, 85), (108, 61)])
+        var highlight = mark([(40, 65), (210, 63)])
+        highlight.highlighted = true
+        let lines = grid
+        let original = Leaf(ink: [lines[0], box, highlight] + lines.dropFirst())
+        let selection = MagicSelection(trace: [CGPoint(x: 10, y: 20), CGPoint(x: 253, y: 206)],
+                                       sheets: [(original, .zero)], tapRadius: 6)
+        let fit = try #require(MagicCorrection.fit(selection.marks))
+        #expect(fit.kind == .table(rows: 2, columns: 2))
+        let edited = fit.applying(to: original)
+        #expect(edited.ink?.map(\.id) == original.ink?.map(\.id))
+        #expect(edited.ink?[0].points != original.ink?[0].points)
+        #expect(edited.ink?[1].points == box.points)
+        #expect(edited.ink?[2].points == highlight.points)
+        #expect(edited.ink?[2].highlighted == true)
+        #expect(original.ink?.first?.points == lines[0].points)
+    }
+
     @Test func fitsShapesAndRejectsFreehandScribbles() {
         for radius: CGFloat in [40, 85] {
             let ellipse = mark((0...80).map { i in
@@ -62,6 +81,7 @@ struct MagicGeometryTests {
         var leaf = Leaf(ink: content + [crossing, highlight, source, answer], mathLinks: [link])
         leaf.setText(PageText(origin: CGPoint(x: 54, y: 60), text: "Topic"))
         leaf.setText(PageText(origin: CGPoint(x: 354, y: 60), text: "Outside"))
+        leaf.setText(PageText(origin: CGPoint(x: 203, y: 100), text: "Partly selected"))
         let loop = (0...60).map { i in
             let angle = CGFloat(i) * .pi / 30
             return CGPoint(x: 132 + 155 * cos(angle), y: 110 + 146 * sin(angle))
@@ -71,14 +91,29 @@ struct MagicGeometryTests {
         #expect(selected.labels == ["Topic"])
         let tap = MagicSelection(trace: [CGPoint(x: 94, y: 42)], sheets: [(leaf, .zero)], tapRadius: 7)
         #expect(tap.marks.count == 1)
+        let label = MagicSelection(trace: [CGPoint(x: 58, y: 64)], sheets: [(leaf, .zero)], tapRadius: 5)
+        #expect(label.labels == ["Topic"])
+        #expect(!label.labelBounds.isNull)
+        let miss = MagicSelection(trace: [CGPoint(x: 410, y: 510)], sheets: [(leaf, .zero)], tapRadius: 5)
+        #expect(miss.isEmpty)
     }
 
-    @Test func crossingTheCanvasSeamProducesOneSelectionAndNoDuplicateIDs() {
+    @Test func crossingTheCanvasSeamProducesOneSelectionAndNoDuplicateIDs() throws {
         let originals = grid.map { $0.translated(by: CGSize(width: 500, height: 0)) }
         let byTile = Dictionary(grouping: originals.flatMap { $0.canvasParts() }, by: \.0)
         let sheets = byTile.map { (Leaf(ink: $1.map(\.1), canvasTile: $0), $0.paperOrigin) }
         let pick = MagicSelection(trace: [CGPoint(x: 512, y: 20), CGPoint(x: 760, y: 200)], sheets: sheets, tapRadius: 6)
         #expect(pick.marks.count == 6)
-        #expect(MagicCorrection.fit(pick.marks)?.kind == .table(rows: 2, columns: 2))
+        let fit = try #require(MagicCorrection.fit(pick.marks))
+        #expect(fit.kind == .table(rows: 2, columns: 2))
+        let pieces = Dictionary(grouping: fit.strokes.flatMap { $0.canvasParts() }, by: \.0)
+        for (leaf, origin) in sheets {
+            let tile = CanvasTile.containingPaperPoint(origin)
+            let edited = fit.applying(to: leaf, pieces: (pieces[tile] ?? []).map(\.1))
+            let ink = try #require(edited.ink)
+            #expect(Set(ink.map(\.id)).count == ink.count)
+            let border = try #require(ink.first(where: { $0.id == originals[0].id }))
+            #expect(border.translated(by: CGSize(width: origin.x, height: origin.y)).points == fit.strokes[0].points)
+        }
     }
 }
