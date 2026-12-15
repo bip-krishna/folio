@@ -56,7 +56,9 @@ struct MathReview: View {
             }
             TextField("Expression", text: $expression, prompt: Text("2x + 3 = 11 or y = x²"))
                 .font(FolioStyle.display(22))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .folioGlass(RoundedRectangle(cornerRadius: 16))
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("mathExpression")
             if !alternatives.isEmpty {
@@ -78,10 +80,12 @@ struct MathReview: View {
                             .font(FolioStyle.display(25))
                             .accessibilityIdentifier("mathAnswer")
                         if !updating {
-                            Button("Write answer on page", systemImage: "pencil.line") {
+                            Button {
                                 finish(.answer(input: expression))
+                            } label: {
+                                Label { Text("Write answer on page") } icon: { FolioIcon("pencil.line") }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(FolioAction(tint: FolioStyle.mint))
                             .accessibilityIdentifier("insertMathResult")
                         }
                     }
@@ -93,7 +97,7 @@ struct MathReview: View {
                     }
                     if updating, math != nil {
                         Button("Update linked math") { finish(.update(input: expression, limit: limit)) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(FolioAction(tint: FolioStyle.mint))
                     }
                     if math == nil {
                         Text("Try \(Text("12 × 8").monospaced()), \(Text("2x + 3 = 11").monospaced()), or \(Text("y = x²").monospaced()).")
@@ -116,7 +120,7 @@ struct MathReview: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 390)
         #endif
-        .background(FolioStyle.sheet)
+        .background { FolioBackdrop() }
         .presentationDetents([.large])
         .onChange(of: expression) { _, _ in noRoom = false }
     }
@@ -131,10 +135,12 @@ struct MathReview: View {
             PlotPaper(function: plot.function, dark: false, limit: $limit)
                 .frame(maxWidth: 330)
             if !updating {
-                Button("Plot on page", systemImage: "chart.xyaxis.line") {
+                Button {
                     finish(.plot(input: expression, limit: plot.limit))
+                } label: {
+                    Label { Text("Plot on page") } icon: { FolioIcon("chart.xyaxis.line", size: 20) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FolioAction(tint: FolioStyle.lavender))
                 .disabled(plot.segments.isEmpty)
                 .accessibilityIdentifier("insertMathPlot")
             }

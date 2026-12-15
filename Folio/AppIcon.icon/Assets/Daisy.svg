@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="honey" cx=".31" cy=".21" r=".8">
+      <stop stop-color="#fff3a6"/>
+      <stop offset=".54" stop-color="#ffda52"/>
+      <stop offset="1" stop-color="#ff9c28"/>
+    </radialGradient>
+    <linearGradient id="petal" x1="0" x2=".25" y1="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".63" stop-color="#fff4d8"/>
+      <stop offset="1" stop-color="#ffcc9f"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-9 512 512)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M527 406 Q548 558 469 684" fill="none" stroke="#fffcf0" stroke-width="45"/>
+    <path d="M527 406 Q548 558 469 684" fill="none" stroke="#283e50" stroke-width="17"/>
+    <path d="M519 586 Q548 460 701 491 Q670 607 519 586Z M496 632 Q388 644 337 525 Q454 507 496 632Z" fill="#7ddfa9" stroke="#fffcf0" stroke-width="35"/>
+    <path d="M519 586 Q548 460 701 491 Q670 607 519 586Z M496 632 Q388 644 337 525 Q454 507 496 632Z" fill="#7ddfa9" stroke="#283e50" stroke-width="11"/>
+    <path d="M520 332 C572 205 665 271 583 374 C733 354 705 467 577 433 C665 557 533 563 516 462 C452 601 368 492 451 429 C316 455 323 332 451 366 C361 257 474 211 520 332Z" fill="#fffef7" stroke="#fffef7" stroke-width="38"/>
+    <path d="M520 332 C572 205 665 271 583 374 C733 354 705 467 577 433 C665 557 533 563 516 462 C452 601 368 492 451 429 C316 455 323 332 451 366 C361 257 474 211 520 332Z" fill="url(#petal)" stroke="#36284e" stroke-width="12"/>
+    <path d="M498 623 Q521 564 525 509" fill="none" stroke="#283e50" stroke-width="15"/>
+    <path d="M526 580 Q558 555 605 537 M493 628 Q456 586 406 567" fill="none" stroke="#346c54" stroke-width="9"/>
+    <circle cx="519" cy="395" r="59" fill="url(#honey)" stroke="#36284e" stroke-width="12"/>
+    <path d="M495 382l1 1m40 1 1 1m-21 32 1 1" stroke="#36284e" stroke-width="12"/>
+  </g>
+</svg>

@@ -59,7 +59,7 @@ struct PlotInspector: View {
                 Button("Done") {
                     if save(limit, center) { dismiss() } else { failed = true }
                 }
-                .buttonStyle(.borderedProminent).tint(FolioStyle.accent).foregroundStyle(.white)
+                .buttonStyle(FolioAction(tint: FolioStyle.mint))
                 .accessibilityIdentifier("savePlotZoom")
             }
             Text(snapshot.function.displayTitle)
@@ -79,7 +79,7 @@ struct PlotInspector: View {
         #if os(macOS)
         .frame(minWidth: 370, idealWidth: 490, minHeight: 420, idealHeight: 520)
         #endif
-        .background(FolioStyle.cream)
+        .background { FolioBackdrop() }
         .foregroundStyle(FolioStyle.ink)
         .presentationDetents([.large])
     }
@@ -131,21 +131,21 @@ struct PlotPaper: View {
             zoomButton("plus", label: "Zoom in", value: PlotScale.step(from: limit, closer: true))
             if let center {
                 Button { center.wrappedValue = .zero } label: {
-                    Image(systemName: "scope").font(.headline).frame(width: 44, height: 44)
+                    FolioIcon("scope", size: 22).frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(FolioPress())
                 .accessibilityLabel("Center graph")
             }
         }
         .padding(.horizontal, 6)
-        .background(FolioStyle.lavender.opacity(0.6), in: Capsule())
+        .folioGlass(Capsule(), tint: FolioStyle.lavender)
     }
 
     private func zoomButton(_ icon: String, label: String, value: Double?) -> some View {
         Button { if let value { limit = value } } label: {
-            Image(systemName: icon).font(.headline).frame(width: 44, height: 44)
+            FolioIcon(icon, size: 17).frame(width: 44, height: 44)
         }
-        .buttonStyle(.plain).disabled(value == nil).accessibilityLabel(label)
+        .buttonStyle(FolioPress()).disabled(value == nil).accessibilityLabel(label)
     }
 }
 

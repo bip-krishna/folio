@@ -14,6 +14,7 @@ struct PencilToolWheel: View {
 
     @State private var ring = Ring.tools
     @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var preferences = StrokePreferences()
     private enum Ring { case tools, tips, colors, widths, styles }
@@ -72,7 +73,7 @@ struct PencilToolWheel: View {
             hub.offset(y: ring == .tips ? 6 : 0)
         }
         .frame(width: diameter, height: diameter)
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
         .foregroundStyle(FolioStyle.ink)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Pencil toolkit")
@@ -142,13 +143,12 @@ struct PencilToolWheel: View {
                 Button { ring = .tips } label: {
                     HStack(spacing: 4) {
                         Text("Pen tips")
-                        Image(systemName: "chevron.forward").font(.caption2.bold())
+                        FolioIcon("chevron.forward", size: 10)
                     }
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .frame(width: 94, height: 44)
-                    .background(FolioStyle.blush, in: Capsule())
-                    .overlay { Capsule().strokeBorder(FolioStyle.line) }
+                    .folioRelief(Capsule(), color: FolioStyle.blush)
                 }
                 .accessibilityIdentifier("wheel-Pen tips")
                 .accessibilityValue(penTip.title)
@@ -159,29 +159,24 @@ struct PencilToolWheel: View {
                 historyButton("Redo", symbol: "arrow.uturn.forward", action: history.redo)
             }
             .padding(.horizontal, 3)
-            .background(FolioStyle.sheet, in: Capsule())
-            .overlay { Capsule().strokeBorder(FolioStyle.line) }
+            .folioRelief(Capsule(), color: FolioStyle.sheet)
             Button {
                 if ring == .tools { close() } else { ring = .tools }
             } label: {
-                Image(systemName: ring == .tools ? "xmark" : "chevron.backward")
-                    .font(.system(size: 15, weight: .semibold))
+                FolioIcon(ring == .tools ? "xmark" : "chevron.backward", size: 15)
                     .frame(width: 44, height: 44)
-                    .background(FolioStyle.sheet, in: Circle())
-                    .overlay { Circle().strokeBorder(FolioStyle.line) }
+                    .folioRelief(Circle(), color: FolioStyle.sheet)
             }
             .accessibilityLabel(ring == .tools ? "Close toolkit" : "Back to tools")
         }
     }
     private func historyButton(_ title: String, symbol: String, action: (() -> Void)?) -> some View {
         Button { action?() } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
+            FolioIcon(symbol, size: 27)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .disabled(action == nil)
-        .opacity(action == nil ? 0.38 : 1)
         .accessibilityIdentifier("wheel-" + title)
         .accessibilityLabel(title)
         .help(title)
@@ -205,10 +200,15 @@ struct PencilToolWheel: View {
     @ViewBuilder private var surface: some View {
         let thickness: CGFloat = ring == .tools || ring == .colors ? 54 : 78
         let rim = Circle().inset(by: thickness / 2).stroke(style: StrokeStyle(lineWidth: thickness))
-        if opaque {
-            rim.fill(FolioStyle.sheet).shadow(color: .black.opacity(0.15), radius: 3, y: 2)
+        if opaque || contrast == .increased {
+            rim.fill(FolioStyle.sheet).overlay { rim.stroke(FolioStyle.ink.opacity(0.6), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.15), radius: 3, y: 2)
         } else if #available(iOS 26, *) {
-            Color.clear.glassEffect(.regular, in: rim)
+            Color.clear.glassEffect(.regular.tint(FolioStyle.sky.opacity(0.16)), in: rim)
+                .overlay {
+                    rim.stroke(LinearGradient(colors: [.white, FolioStyle.ink.opacity(0.16)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                }
         } else {
             rim.fill(.regularMaterial).shadow(color: .black.opacity(0.15), radius: 3, y: 2)
         }
@@ -223,11 +223,11 @@ struct PencilToolWheel: View {
                 if let sample {
                     LineSample(style: sample).scaleEffect(titled ? 1 : 0.65)
                 } else if let swatch {
-                    Circle().fill(Color(cgColor: swatch.color))
-                        .overlay { Circle().strokeBorder(FolioStyle.ink.opacity(0.4)) }
-                        .frame(width: 20, height: 20)
+                    InkDrop(color: swatch, diameter: 24)
+                } else if let dot {
+                    Circle().fill(FolioStyle.ink).frame(width: dot, height: dot)
                 } else {
-                    Image(systemName: symbol).font(.system(size: dot ?? (titled ? 17 : 20), weight: .medium))
+                    FolioIcon(symbol, size: titled ? 23 : 28)
                 }
                 if titled {
                     Text(label).font(.system(.caption, design: .rounded).weight(.semibold))
@@ -237,8 +237,7 @@ struct PencilToolWheel: View {
             .frame(width: titled ? 76 : 44, height: 44)
             .background {
                 if selected {
-                    Capsule().fill(tint)
-                        .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.55)) }
+                    Color.clear.folioRelief(Capsule(), color: tint, selected: true)
                 }
             }
             .contentShape(Capsule())

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="rotate(-9 512 512)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="258" y="216" width="559" height="661" rx="56" fill="#fff5cf" stroke="#3a315d" stroke-width="13"/>
+    <rect x="247" y="199" width="555" height="660" rx="55" fill="#fffef2" stroke="#bb8c97" stroke-width="6"/>
+    <rect x="237" y="181" width="555" height="661" rx="54" fill="#fffdf3" stroke="#bb8c97" stroke-width="6"/>
+  </g>
+</svg>

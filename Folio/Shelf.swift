@@ -103,7 +103,7 @@ struct Shelf: View {
                     }
                 }
             }
-            .background(FolioStyle.cream)
+            .background { FolioBackdrop() }
             .foregroundStyle(FolioStyle.ink)
             .environment(\.colorScheme, .light)
             #if os(iOS)
@@ -125,7 +125,7 @@ struct Shelf: View {
         .onChange(of: library.books.isEmpty) { _, empty in
             if empty { query = ""; searching = false }
         }
-        .overlay { if readingPDF { ProgressView("Importing PDF…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
+        .overlay { if readingPDF { ProgressView("Importing PDF…").padding().folioGlass(RoundedRectangle(cornerRadius: 20)) } }
         .pickPDF(isPresented: $pickingPDF) { result in
             Task {
                 readingPDF = true
@@ -180,25 +180,24 @@ struct Shelf: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 15).padding(.vertical, 26)
-        .frame(width: textSize >= .xxLarge ? 202 : 170)
-        .background {
-            ZStack(alignment: .bottom) {
-                FolioStyle.sheet
-                FolioGrid(spacing: 16)
-                HStack(spacing: -6) {
-                    FolioTape().fill(FolioStyle.sky).frame(width: 45, height: 15).rotationEffect(.degrees(-11))
-                    FolioTape().fill(FolioStyle.blush).frame(width: 45, height: 15).rotationEffect(.degrees(9))
-                }.padding(.bottom, 28)
-            }.accessibilityHidden(true)
+        .padding(.horizontal, 11).padding(.vertical, 22)
+        .frame(width: textSize >= .xxLarge ? 208 : 180)
+        .overlay(alignment: .bottom) {
+            HStack(spacing: -6) {
+                FolioTape().fill(FolioStyle.sky).frame(width: 45, height: 15).rotationEffect(.degrees(-11))
+                FolioTape().fill(FolioStyle.blush).frame(width: 45, height: 15).rotationEffect(.degrees(9))
+            }.padding(.bottom, 26).accessibilityHidden(true)
         }
-        .overlay(alignment: .trailing) { Rectangle().fill(FolioStyle.line).frame(width: 1) }
+        .folioGlass(RoundedRectangle(cornerRadius: 28))
+        .padding(.leading, 14).padding(.vertical, 14)
     }
 
     private var navigationTabs: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 3) {
             ForEach(ShelfSection.allCases, id: \.self) { item in tab(item, wide: false) }
         }
+        .padding(5)
+        .folioGlass(RoundedRectangle(cornerRadius: 25))
     }
 
     private func tab(_ item: ShelfSection, wide: Bool) -> some View {
@@ -211,32 +210,34 @@ struct Shelf: View {
         } label: {
             Group {
                 if wide {
-                    HStack(spacing: 7) {
-                        Image(systemName: item.symbol)
+                    HStack(spacing: 9) {
+                        FolioIcon(item.symbol, size: 28)
                         Text(item.label)
                         Spacer(minLength: 0)
                     }
                 } else {
                     VStack(spacing: 4) {
-                        Image(systemName: item.symbol).font(.body.weight(.medium))
+                        FolioIcon(item.symbol, size: 29)
                         Text(item == .cloud ? "Cloud" : item.label)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
+                            .minimumScaleFactor(0.78)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
             .font((wide ? Font.subheadline : .caption).weight(selected ? .bold : .medium))
-            .padding(.horizontal, wide ? 12 : 6)
-            .padding(.vertical, wide ? 0 : 6)
-            .frame(minHeight: wide ? 39 : 52)
-            .background(selected ? item.color : FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 10))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? FolioStyle.ink.opacity(0.45) : FolioStyle.line)
+            .padding(.horizontal, wide ? 10 : 2)
+            .padding(.vertical, wide ? 0 : 7)
+            .frame(minHeight: wide ? 48 : 60)
+            .background {
+                if selected {
+                    Color.clear.folioRelief(RoundedRectangle(cornerRadius: wide ? 16 : 20),
+                                            color: item.color, selected: true)
+                }
             }
-            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel(item.label)
         .accessibilityIdentifier("shelf-" + item.rawValue)
@@ -244,9 +245,9 @@ struct Shelf: View {
 
     private func shelfHeading(_ title: String, size: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 6) {
-            Text(title).font(FolioStyle.display(size)).fixedSize(horizontal: false, vertical: true)
-            Image(systemName: "sparkle").font(.system(size: 11, weight: .bold))
-                .foregroundStyle(FolioStyle.accent).accessibilityHidden(true).padding(.top, 3)
+            Text(title).font(FolioStyle.display(size)).minimumScaleFactor(0.84)
+                .fixedSize(horizontal: false, vertical: true)
+            FolioIcon("sparkle", size: 14).padding(.top, 3)
         }.accessibilityAddTraits(.isHeader)
     }
 
@@ -258,30 +259,33 @@ struct Shelf: View {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "doc.badge.plus")
-                    if wide { Text("Open PDF") }
+                    FolioIcon("doc.badge.plus", size: 25)
+                    if wide { Text("Open PDF").fixedSize() }
                 }
                 .font(.subheadline.weight(.semibold)).padding(.horizontal, wide ? 12 : 0)
-                .frame(minWidth: 44, minHeight: 38)
-                .background(FolioStyle.sheet, in: Capsule())
-                .overlay { Capsule().strokeBorder(FolioStyle.line) }
+                .frame(minWidth: 44, minHeight: 42)
+                .folioGlass(Capsule(), interactive: true)
+                .contentShape(Capsule())
             }
             .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
             .frame(minHeight: 44).accessibilityIdentifier("openPDF")
             .accessibilityLabel("Open PDF").help("Open PDF from Google Drive or Files")
             Button { newNotebook() } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "plus")
-                    Text(wide ? "New notebook" : "New")
+                    FolioIcon("plus", size: 15)
+                    ViewThatFits(in: .horizontal) {
+                        if wide { Text("New notebook").fixedSize() }
+                        Text("New").fixedSize()
+                    }
                 }
                 .font(.subheadline.bold()).padding(.horizontal, 12)
-                .frame(minHeight: 38)
-                .background(FolioStyle.blush, in: Capsule())
-                .overlay { Capsule().strokeBorder(FolioStyle.ink.opacity(0.35)) }
+                .frame(minHeight: 42)
+                .folioGlass(Capsule(), tint: FolioStyle.blush, interactive: true)
                 .frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("newNotebook").accessibilityLabel("New notebook")
+            }.buttonStyle(FolioPress()).accessibilityIdentifier("newNotebook").accessibilityLabel("New notebook")
                 .keyboardShortcut("n", modifiers: [.command, .shift])
         }
+        .folioGlassGroup()
     }
 
     private var searchButton: some View {
@@ -289,29 +293,29 @@ struct Shelf: View {
             searching.toggle()
             if !searching { query = "" }
         } label: {
-            Image(systemName: searching ? "xmark" : "magnifyingglass")
-                .font(.body.weight(.medium)).frame(width: 44, height: 44)
+            FolioIcon(searching ? "xmark" : "magnifyingglass", size: searching ? 15 : 23)
+                .frame(width: 40, height: 40).folioGlass(Circle(), interactive: true)
+                .frame(width: 44, height: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
         .accessibilityLabel(searching ? "Close search" : "Find a notebook")
     }
 
     private var searchField: some View {
         HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").foregroundStyle(FolioStyle.muted)
+            FolioIcon("magnifyingglass", size: 23)
             TextField("Find a notebook", text: $query)
                 .textFieldStyle(.plain).focused($searchFocused)
             if !query.isEmpty {
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").frame(minWidth: 36, minHeight: 43)
-                }.buttonStyle(.plain).accessibilityLabel("Clear search")
+                    FolioIcon("xmark.circle.fill", size: 18).frame(minWidth: 36, minHeight: 43)
+                }.buttonStyle(FolioPress()).accessibilityLabel("Clear search")
             }
         }
         .font(.subheadline)
         .padding(.horizontal, 13)
         .frame(minHeight: 43)
-        .background(FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(FolioStyle.line) }
+        .folioGlass(Capsule())
         .onAppear { if searching { searchFocused = true } }
     }
 
@@ -343,8 +347,13 @@ struct Shelf: View {
                             Text("Title").tag(true)
                         }
                     } label: {
-                        Label(alphabetical ? "By title" : "Last edited", systemImage: "arrow.up.arrow.down")
-                            .font(.caption.weight(.semibold))
+                        HStack(spacing: 5) {
+                            FolioIcon("arrow.up.arrow.down", size: 14)
+                            Text(alphabetical ? "By title" : "Last edited")
+                        }
+                        .font(.caption.weight(.semibold)).padding(.horizontal, 10).frame(minHeight: 32)
+                        .folioGlass(Capsule(), interactive: true)
+                        .contentShape(Capsule())
                     }.menuStyle(.button).buttonStyle(.plain).accessibilityLabel("Sort notebooks")
                 }
                 let columns: [GridItem] = if textSize.isAccessibilitySize {
@@ -358,7 +367,7 @@ struct Shelf: View {
                           alignment: .leading, spacing: 17) {
                     ForEach(books) { book in
                         NavigationLink(value: book.id) { BookCover(book: book) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(FolioPress())
                             .accessibilityIdentifier("book-" + book.title)
                             .contextMenu {
                                 Button("Rename notebook") { revisedTitle = book.title; renaming = book }
@@ -384,10 +393,13 @@ struct Shelf: View {
             Button {
                 if linked { linkSelection = true; pickingPDF = true } else { newNotebook() }
             } label: {
-                Label(linked ? "Choose a PDF" : "Create notebook", systemImage: linked ? "link" : "plus")
-                    .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(linked ? FolioStyle.sky : FolioStyle.butter, in: Capsule())
-            }.buttonStyle(.plain)
+                HStack(spacing: 7) {
+                    FolioIcon(linked ? "link" : "plus", size: 17)
+                    Text(linked ? "Choose a PDF" : "Create notebook")
+                }
+                .font(.subheadline.bold()).padding(.horizontal, 16).frame(minHeight: 44)
+                .folioGlass(Capsule(), tint: linked ? FolioStyle.sky : FolioStyle.butter, interactive: true)
+            }.buttonStyle(FolioPress())
         }
         .padding(22)
         .frame(maxWidth: .infinity)
@@ -406,7 +418,7 @@ struct Shelf: View {
         Label {
             Text(title).font(FolioStyle.display(23))
         } icon: {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium))
+            FolioIcon(icon, size: 26)
         }.accessibilityAddTraits(.isHeader)
     }
 
@@ -429,16 +441,16 @@ struct Shelf: View {
                 ForEach(books.prefix(3)) { book in
                     NavigationLink(value: book.id) {
                         HStack(spacing: 12) {
-                            Image(systemName: book.link == nil ? "book.closed" : "link")
+                            FolioIcon(book.link == nil ? "book.closed" : "link", size: 24)
                                 .frame(width: 36, height: 36)
-                                .background(book.cover.tint, in: RoundedRectangle(cornerRadius: 9))
+                                .folioRelief(RoundedRectangle(cornerRadius: 10), color: book.cover.tint)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(book.title).font(.subheadline.weight(.semibold)).lineLimit(2)
                                 Text(book.modified, format: .dateTime.month(.abbreviated).day())
                                     .foregroundStyle(FolioStyle.muted).font(.caption)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(FolioStyle.muted)
+                            FolioIcon("chevron.forward", size: 12)
                         }
                         .padding(.horizontal, 13).padding(.vertical, 8)
                         .contentShape(Rectangle())
@@ -446,8 +458,7 @@ struct Shelf: View {
                     .buttonStyle(.plain).accessibilityIdentifier("recent-" + book.title)
                 }
             }
-            .background(FolioStyle.sheet, in: RoundedRectangle(cornerRadius: 13))
-            .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(FolioStyle.line) }
+            .folioRelief(RoundedRectangle(cornerRadius: 19), color: FolioStyle.sheet)
         }
     }
 }

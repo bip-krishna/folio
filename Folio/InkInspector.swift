@@ -8,6 +8,7 @@ struct InkInspector: View {
     var colorsOnly = false
     var pickedColor: (() -> Void)?
     private var preferences = StrokePreferences()
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -21,29 +22,11 @@ struct InkInspector: View {
             #if os(iOS)
             if tool == .pen && !colorsOnly {
                 sectionTitle("Pen tips")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
-                    ForEach(InkPenTip.available, id: \.self) { tip in
-                        Button {
-                            penTip = tip
-                        } label: {
-                            VStack(spacing: 2) {
-                                Image(systemName: tip.symbol).font(.system(size: 16))
-                                Text(tip.title).font(.system(.caption, design: .rounded).weight(.medium))
-                                    .lineLimit(1).minimumScaleFactor(0.76)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(tip == penTip ? FolioStyle.blush : FolioStyle.cream, in: RoundedRectangle(cornerRadius: 12))
-                            .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(tip.title)
-                        .accessibilityIdentifier("inkTip-" + tip.rawValue)
-                        .accessibilityAddTraits(tip == penTip ? .isSelected : [])
-                    }
-                }
+                penTips
                 if penTip == .calligraphy {
                     HStack {
-                        Image(systemName: "rectangle.fill")
-                            .resizable().frame(width: 23, height: 5)
+                        RoundedRectangle(cornerRadius: 1.5).fill(FolioStyle.ink.gradient)
+                            .frame(width: 23, height: 5)
                             .rotationEffect(.degrees(preferences.angle))
                             .accessibilityHidden(true)
                         Slider(value: preferences.$angle, in: -90...90, step: 1) { Text("Nib angle") }
@@ -67,7 +50,8 @@ struct InkInspector: View {
                                 Text(style.title).font(.caption.weight(.medium))
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(selected ? tool.selectionTint : FolioStyle.cream, in: RoundedRectangle(cornerRadius: 12))
+                            .folioRelief(RoundedRectangle(cornerRadius: 12),
+                                         color: selected ? tool.selectionTint : FolioStyle.cream, selected: selected)
                             .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("inkStyle-" + style.rawValue)
@@ -121,6 +105,37 @@ struct InkInspector: View {
         .buttonStyle(.plain)
     }
 
+    private var penTips: some View {
+        let tips = InkPenTip.available
+        // Keep the longer names on the wider second row. Older systems
+        // offer six tips, which fit in two equal rows.
+        let columns = textSize.isAccessibilitySize ? 1 : textSize > .xLarge ? 2 : (tips.count + 1) / 2
+        return VStack(spacing: 5) {
+            ForEach(Array(stride(from: 0, to: tips.count, by: columns)), id: \.self) { start in
+                HStack(spacing: 5) {
+                    ForEach(tips.dropFirst(start).prefix(columns), id: \.self) { tip in
+                        Button { penTip = tip } label: {
+                            VStack(spacing: 2) {
+                                FolioIcon(tip.symbol, size: 25)
+                                Text(tip.title).font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
+                            }
+                            .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .folioRelief(RoundedRectangle(cornerRadius: 12),
+                                         color: tip == penTip ? FolioStyle.blush : FolioStyle.cream,
+                                         selected: tip == penTip)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(tip.title)
+                        .accessibilityIdentifier("inkTip-" + tip.rawValue)
+                        .accessibilityAddTraits(tip == penTip ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
     private var smoothingMenu: some View {
         let level = preferences.smoothing(for: tool, tip: penTip)
         return Menu {
@@ -138,7 +153,7 @@ struct InkInspector: View {
                 Text("Smooth on lift").fontWeight(.medium)
                 Spacer()
                 Text(level.wrappedValue.title).foregroundStyle(FolioStyle.accent)
-                Image(systemName: "chevron.up.chevron.down").font(.caption.bold())
+                FolioIcon("chevron.up.chevron.down", size: 13)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -186,11 +201,10 @@ struct QuickInkStrip: View {
                 .scrollIndicators(.hidden)
         }
         .padding(.horizontal, 5)
-        .background(FolioStyle.sheet, in: Capsule())
-        .overlay { Capsule().strokeBorder(FolioStyle.line) }
+        .folioGlass(Capsule())
         .padding(.horizontal, 6)
         .font(.system(.caption, design: .rounded))
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
     }
 
     private func choices(slot: CGFloat) -> some View {
@@ -241,9 +255,7 @@ private struct CustomInkColors: View {
         ColorPicker("Add custom ink color", selection: pickerColor, supportsOpacity: false)
             .labelsHidden()
             .overlay {
-                Image(systemName: "plus")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(FolioStyle.ink)
+                FolioIcon("plus", size: 10)
                     .padding(2)
                     .background(FolioStyle.sheet, in: Circle())
                     .allowsHitTesting(false)
@@ -253,6 +265,32 @@ private struct CustomInkColors: View {
             .accessibilityLabel("Add custom ink color")
             .accessibilityIdentifier(showsRemembered ? "customInkPicker" : "quickCustomInkPicker")
             .help("Add custom ink color")
+    }
+}
+
+/// Catch light at the rim, leaving the center at the exact pigment color.
+struct InkDrop: View {
+    let color: Pigment
+    let diameter: CGFloat
+
+    var body: some View {
+        Circle().fill(Color(cgColor: color.color))
+            .overlay {
+                Circle().fill(LinearGradient(
+                    stops: [.init(color: .white.opacity(0.68), location: 0),
+                            .init(color: .clear, location: 0.39),
+                            .init(color: .clear, location: 0.62),
+                            .init(color: .black.opacity(0.22), location: 1)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().strokeBorder(FolioStyle.ink.opacity(0.3), lineWidth: 0.75)
+                Ellipse().fill(.white.opacity(0.8))
+                    .frame(width: diameter * 0.31, height: diameter * 0.14)
+                    .rotationEffect(.degrees(-27))
+                    .offset(x: -diameter * 0.14, y: -diameter * 0.25)
+            }
+            .frame(width: diameter, height: diameter)
+            .shadow(color: FolioStyle.ink.opacity(0.16), radius: 1.2, y: 1.3)
+            .accessibilityHidden(true).allowsHitTesting(false)
     }
 }
 
@@ -269,9 +307,7 @@ private struct InkSwatch: View {
                     Circle().strokeBorder(FolioStyle.ink, lineWidth: 1.8)
                         .frame(width: 29, height: 29)
                 }
-                Circle().fill(Color(cgColor: color.color))
-                    .overlay { Circle().strokeBorder(FolioStyle.ink.opacity(0.28), lineWidth: 0.8) }
-                    .frame(width: 22, height: 22)
+                InkDrop(color: color, diameter: 22)
             }
             .frame(width: slot, height: 44)
             .contentShape(Rectangle())
@@ -307,8 +343,9 @@ private struct InkWidthChoice: View {
                     dot.frame(width: 28, height: 28)
                 }
             }
-            .background(selected ? tool.selectionTint : .clear, in: Capsule())
-            .overlay { if selected { Capsule().strokeBorder(FolioStyle.ink.opacity(0.65), lineWidth: 1) } }
+            .background {
+                if selected { Color.clear.folioRelief(Capsule(), color: tool.selectionTint, selected: true) }
+            }
             .frame(minWidth: slot, minHeight: 44)
             .contentShape(Rectangle())
         }

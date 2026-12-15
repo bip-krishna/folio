@@ -89,16 +89,16 @@ struct MagicControls: View {
             } else if analyzing {
                 ProgressView("Checking ink…").controlSize(.small)
             } else {
-                Label(preview == nil ? "Circle ink or drag a box around it" : "Try circling the entire shape or table",
-                      systemImage: "wand.and.stars")
+                Label {
+                    Text(preview == nil ? "Circle ink or drag a box around it" : "Try circling the entire shape or table")
+                } icon: { FolioIcon("wand.and.stars", size: 21) }
                     .padding(.vertical, 6)
             }
         }
         .font(.system(.subheadline, design: .rounded).weight(.medium))
         .foregroundStyle(FolioStyle.ink)
         .padding(.horizontal, 10).padding(.vertical, 3)
-        .background(FolioStyle.lavender.opacity(0.82), in: RoundedRectangle(cornerRadius: 19))
-        .overlay { RoundedRectangle(cornerRadius: 19).strokeBorder(FolioStyle.ink.opacity(0.14)) }
+        .folioGlass(RoundedRectangle(cornerRadius: 22), tint: FolioStyle.lavender)
         .padding(.horizontal, 8).padding(.bottom, 6)
         .task(id: wantsAdvice) {
             guard wantsAdvice, advice == nil, let preview else { return }
@@ -125,7 +125,7 @@ struct MagicControls: View {
             if !preview.edits.isEmpty {
                 Button(action: apply) {
                     icon("Apply", "checkmark", full: full)
-                        .background(FolioStyle.mint, in: Capsule())
+                        .folioRelief(Capsule(), color: FolioStyle.mint)
                 }
                 .accessibilityIdentifier("magicApply")
             }
@@ -133,12 +133,12 @@ struct MagicControls: View {
                 .accessibilityIdentifier("magicCancel")
                 .keyboardShortcut(.cancelAction)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FolioPress())
     }
 
     private func icon(_ title: String, _ symbol: String, full: Bool) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol)
+            FolioIcon(symbol, size: symbol == "xmark" ? 14 : 18)
             if full { Text(title) }
         }
         .padding(.horizontal, full ? 9 : 0)

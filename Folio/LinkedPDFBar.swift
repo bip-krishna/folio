@@ -38,11 +38,9 @@ struct LinkedPDFBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Image(systemName: indicator.symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(width: 29, height: 29)
-                    .background(indicator.tint, in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
+                FolioIcon(indicator.symbol, size: 20)
+                    .frame(width: 33, height: 33)
+                    .folioRelief(RoundedRectangle(cornerRadius: 10), color: indicator.tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(link.filename).font(.system(.caption, design: .rounded).weight(.semibold))
                         .lineLimit(1).truncationMode(.middle)
@@ -61,12 +59,11 @@ struct LinkedPDFBar: View {
                 } label: {
                     HStack(spacing: 5) {
                         Text("Sync")
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                        FolioIcon("chevron.down", size: 10)
                     }
                     .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .padding(.horizontal, 10).frame(minHeight: 31)
-                    .background(FolioStyle.sheet, in: Capsule())
-                    .overlay { Capsule().strokeBorder(FolioStyle.line) }
+                    .padding(.horizontal, 12).frame(minHeight: 36)
+                    .folioGlass(Capsule(), interactive: true).contentShape(Capsule())
                 }
                 .menuStyle(.button).buttonStyle(.plain)
                 .accessibilityLabel("PDF sync options")
@@ -82,8 +79,7 @@ struct LinkedPDFBar: View {
         }
         .foregroundStyle(FolioStyle.ink)
         .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(FolioStyle.sheet)
-        .overlay(alignment: .bottom) { Rectangle().fill(FolioStyle.line).frame(height: 1) }
+        .background(FolioStyle.sheet.opacity(0.72))
         .pickPDF(isPresented: $reconnecting) { result in
             Task {
                 do { try await library.reconnect(id, to: result.get()) }

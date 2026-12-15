@@ -42,7 +42,9 @@ final class NotebookFlow: XCTestCase {
         #else
         start.press(forDuration: 0.1, thenDragTo: end)
         #endif
-        XCTAssertEqual(page.label, "Drawing surface, 1 stroke")
+        // PencilKit can publish the finished stroke after the drag has returned.
+        XCTAssertTrue(page.wait(for: \.label, toEqual: "Drawing surface, 1 stroke", timeout: 5),
+                      "The first mark after typing should reach the page. Got \(page.label).")
         app.buttons["Undo"].activate()
         XCTAssertEqual(page.label, "Drawing surface, 0 strokes")
         XCTAssertTrue(app.buttons["Redo"].isEnabled)

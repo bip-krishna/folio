@@ -15,7 +15,9 @@ struct FolioSticker: View {
             case .clay: postcard(in: context)
             case .indigo: planet(in: context)
             }
-        }.aspectRatio(1, contentMode: .fit).accessibilityHidden(true)
+        }.aspectRatio(1, contentMode: .fit)
+            .shadow(color: FolioStyle.ink.opacity(0.22), radius: 1.5, x: 0, y: 2)
+            .accessibilityHidden(true)
     }
 
     private func outlined(_ shape: Path, _ fill: Color, in ctx: GraphicsContext, cutEdge: Bool = true) {
@@ -24,6 +26,9 @@ struct FolioSticker: View {
                        style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
         }
         ctx.fill(shape, with: .color(fill))
+        let box = shape.boundingRect
+        ctx.fill(shape, with: .linearGradient(Gradient(colors: [.white.opacity(0.68), .clear, FolioStyle.ink.opacity(0.18)]),
+                                               startPoint: box.origin, endPoint: CGPoint(x: box.midX, y: box.maxY)))
         ink(shape, in: ctx)
     }
 
