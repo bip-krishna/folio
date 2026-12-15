@@ -27,14 +27,14 @@ struct DriveAuthorization: Sendable {
     let clientID: String
     let callbackScheme: String
 
-    static var configured: Self? {
+    static let configured: Self? = {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "FolioDriveClientID") as? String,
               let configuration = Self(clientID: id),
               let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]],
               types.contains(where: { ($0["CFBundleURLSchemes"] as? [String])?.contains(configuration.callbackScheme) == true })
         else { return nil }
         return configuration
-    }
+    }()
 
     init?(clientID: String) {
         guard clientID.range(of: #"^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$"#, options: .regularExpression) != nil else { return nil }

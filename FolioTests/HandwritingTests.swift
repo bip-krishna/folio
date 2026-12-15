@@ -19,7 +19,7 @@ final class HandwritingTests: XCTestCase {
         let confirmed = stroke(increasingPressure, scale: 0.5)
         var preview = confirmed
         let prediction = InkSample(location: CGPoint(x: 80, y: 70), pressure: 0.1)
-        preview.append([prediction.scaled(by: 0.5)], scale: 1)
+        preview.append([prediction], scale: 0.5)
         XCTAssertEqual(confirmed.points.last, CGPoint(x: 30, y: 25))
         XCTAssertEqual(preview.points.last, CGPoint(x: 40, y: 35))
         XCTAssertEqual(confirmed.pressures, increasingPressure.compactMap(\.pressure))

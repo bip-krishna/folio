@@ -12,10 +12,6 @@ struct DriveShelf: View {
     @State private var busy = false
     @State private var problem: String?
 
-    private var results: [DrivePDF] {
-        query.isEmpty ? files : files.filter { $0.name.localizedCaseInsensitiveContains(query) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -34,6 +30,7 @@ struct DriveShelf: View {
             if let configuration = DriveAuthorization.configured {
                 controls(configuration)
                 if account != nil {
+                    let results = query.isEmpty ? files : files.filter { $0.name.localizedCaseInsensitiveContains(query) }
                     notebookList
                     Text("PDFs").font(FolioStyle.display(21)).accessibilityAddTraits(.isHeader)
                     TextField("Find a PDF", text: $query)
@@ -121,7 +118,7 @@ struct DriveShelf: View {
     }
 
     private var notebookList: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        LazyVStack(alignment: .leading, spacing: 6) {
             Text("Folio notebooks").font(FolioStyle.display(21)).accessibilityAddTraits(.isHeader)
             if notebooks.isEmpty && !busy {
                 Text("To sync a notebook, open it and choose Sync with Google Drive from the cloud button.")

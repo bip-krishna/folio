@@ -108,11 +108,6 @@ enum Paper {
         return CTFrameGetVisibleStringRange(frame).length >= text.utf16.count
     }
 
-    static func fits(_ text: String, size: CGSize) -> Bool {
-        let margin = min(40, min(size.width, size.height) * 0.08)
-        return fits(text, in: CGRect(origin: .zero, size: size).insetBy(dx: margin, dy: margin))
-    }
-
     // The renderer uses page points with the origin at the upper-left.
     static func draw(_ page: Leaf, in ctx: CGContext, source: CGPDFPage? = nil, inkScale: CGFloat? = nil, precedingPaperHeight: CGFloat? = nil, precedingPaperWidth: CGFloat? = nil) {
         ctx.saveGState()

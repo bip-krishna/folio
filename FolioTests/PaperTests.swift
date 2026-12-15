@@ -38,9 +38,10 @@ final class PaperTests: XCTestCase {
         XCTAssertFalse(mark.hits(CGPoint(x: 70, y: 30)))
     }
     func testPageTextCapacity() {
-        let size = Leaf().size
-        XCTAssertTrue(Paper.fits("A short line.", size: size))
-        XCTAssertFalse(Paper.fits(String(repeating: "Many lines of text. ", count: 1200), size: size))
+        let leaf = Leaf()
+        let area = leaf.textArea(for: leaf.textTarget(at: CGPoint(x: 40, y: 40)))
+        XCTAssertTrue(Paper.fits("A short line.", in: area))
+        XCTAssertFalse(Paper.fits(String(repeating: "Many lines of text. ", count: 1200), in: area))
     }
     func testLegacyPageLoadsWithoutInk() throws {
         let json = #"{"id":"731B66BD-E934-496B-9D3B-A2B0F59F5753","text":"Earlier note","stock":"ruled"}"#
