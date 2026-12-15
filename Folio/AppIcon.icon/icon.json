@@ -1,0 +1,86 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.775,0.682,0.965,1.000"
+  },
+  "groups": [
+    {
+      "name": "Daisy",
+      "layers": [
+        {
+          "name": "Daisy",
+          "image-name": "Daisy.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.44
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.06
+      },
+      "specular": true
+    },
+    {
+      "name": "Binding",
+      "layers": [
+        {
+          "name": "Binding",
+          "image-name": "Binding.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.43
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.06
+      },
+      "specular": true
+    },
+    {
+      "name": "Gingham",
+      "layers": [
+        {
+          "name": "Gingham",
+          "image-name": "Gingham.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.32
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.11
+      },
+      "specular": true
+    },
+    {
+      "name": "Pages",
+      "layers": [
+        {
+          "name": "Pages",
+          "image-name": "Pages.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.1
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
