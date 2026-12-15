@@ -20,8 +20,10 @@ struct NativeInkCanvas: UIViewRepresentable {
         Coordinator(pageID: pageID, onCommit: onCommit)
     }
 
-    func makeUIView(context: Context) -> Canvas {
-        let canvas = Canvas()
+    func makeUIView(context: Context) -> Surface {
+        let surface = Surface()
+        let canvas = surface.canvas
+        context.coordinator.surface = surface
         canvas.delegate = context.coordinator
         canvas.addGestureRecognizer(canvas.plotTouch)
         canvas.backgroundColor = .clear
@@ -37,10 +39,11 @@ struct NativeInkCanvas: UIViewRepresentable {
         canvas.maximumSupportedContentVersion = .version2
         canvas.showsHorizontalScrollIndicator = false
         canvas.showsVerticalScrollIndicator = false
-        return canvas
+        return surface
     }
 
-    func updateUIView(_ canvas: Canvas, context: Context) {
+    func updateUIView(_ surface: Surface, context: Context) {
+        let canvas = surface.canvas
         canvas.plotTouch.plotAtPoint = plotAtPoint
         canvas.plotTouch.onUpdate = onPlotTouch
         canvas.plotTouch.isEnabled = hasGraphs && (tool.isInkTool || tool == .hand)
@@ -57,14 +60,87 @@ struct NativeInkCanvas: UIViewRepresentable {
             canvas.setZoomScale(scale, animated: false)
             canvas.setContentOffset(.zero, animated: false)
         }
-        if tool == .pen || tool == .highlight {
-            let brush = Brush(highlighted: tool == .highlight, pigment: pigment, width: nib, tip: penTip)
-            coordinator.select(brush, on: canvas)
-        }
+        let brush = tool.isInkTool ? Brush(highlighted: tool == .highlight, pigment: pigment, width: nib, tip: penTip) : nil
+        surface.configureTip(brush, scale: scale)
+        if let brush { coordinator.select(brush, on: canvas) }
     }
 
-    static func dismantleUIView(_ canvas: Canvas, coordinator: Coordinator) {
-        coordinator.finish(on: canvas)
+    static func dismantleUIView(_ surface: Surface, coordinator: Coordinator) {
+        surface.tip.isHidden = true
+        coordinator.finish(on: surface.canvas)
+    }
+
+    /// Keep Pencil hover outside the PencilKit drawing view. Actual contact
+    /// still goes directly to PencilKit, including tilt and pressure updates.
+    final class Surface: UIView {
+        let canvas = Canvas()
+        let tip = UIView()
+        private var brush: Brush?
+        var writing = false {
+            didSet { tip.isHidden = true }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isOpaque = false
+            canvas.frame = bounds
+            canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(canvas)
+            tip.isHidden = true
+            tip.isUserInteractionEnabled = false
+            tip.accessibilityElementsHidden = true
+            tip.layer.borderWidth = 1
+            tip.layer.borderColor = UIColor.white.withAlphaComponent(0.85).cgColor
+            addSubview(tip)
+            let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered))
+            hover.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+            hover.cancelsTouchesInView = false
+            addGestureRecognizer(hover)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            guard let target = super.hitTest(point, with: event) else { return nil }
+            // UIKit may omit allTouches on a hover event. The recognizer
+            // also filters by Pencil so a trackpad never draws a tip.
+            if event?.type == .hover, event?.allTouches?.contains(where: { $0.type == .indirectPointer }) != true {
+                return self
+            }
+            return target
+        }
+
+        func configureTip(_ newBrush: Brush?, scale: CGFloat) {
+            if brush != newBrush { tip.isHidden = true }
+            brush = newBrush
+            guard let brush else { return }
+            let diameter = min(18, max(6, brush.width * scale))
+            tip.bounds.size = CGSize(width: diameter, height: diameter)
+            tip.layer.cornerRadius = diameter / 2
+            tip.backgroundColor = UIColor(cgColor: brush.pigment.color)
+        }
+
+        @objc private func hovered(_ gesture: UIHoverGestureRecognizer) {
+            let active = gesture.state == .began || gesture.state == .changed
+            var enabled = true
+            if #available(iOS 17.5, *) { enabled = UIPencilInteraction.prefersHoverToolPreview }
+            showTip(at: active && enabled ? gesture.location(in: self) : nil, distance: gesture.zOffset)
+        }
+
+        func showTip(at point: CGPoint?, distance: CGFloat) {
+            guard !writing, brush != nil, let point, bounds.contains(point), distance < 1 else {
+                tip.isHidden = true
+                return
+            }
+            tip.center = point
+            tip.alpha = 0.72 * min(1, (1 - distance) * 2)
+            tip.isHidden = false
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil { tip.isHidden = true }
+        }
     }
 
     final class Canvas: PKCanvasView {
@@ -97,6 +173,7 @@ struct NativeInkCanvas: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, PKCanvasViewDelegate {
+        weak var surface: Surface?
         let pageID: UUID
         var onCommit: (UUID, Mark) -> Void
         private var brush: Brush?
@@ -119,6 +196,7 @@ struct NativeInkCanvas: UIViewRepresentable {
 
         func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
             guard let brush else { return }
+            surface?.writing = true
             let date = Date()
             activeStart = date
             toolStarts.append((date, brush))
@@ -130,6 +208,7 @@ struct NativeInkCanvas: UIViewRepresentable {
         }
 
         func endUse(on canvas: PKCanvasView, cancelled: Bool) {
+            surface?.writing = false
             if cancelled, let activeStart {
                 toolStarts.removeAll { $0.date == activeStart }
             }

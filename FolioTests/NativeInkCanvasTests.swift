@@ -7,6 +7,54 @@ import XCTest
 final class NativeInkCanvasTests: XCTestCase {
     private let pen = NativeInkCanvas.Brush(highlighted: false, pigment: .ocean, width: 3, tip: .pen)
 
+    private final class HoverEvent: UIEvent {
+        override var type: UIEvent.EventType { .hover }
+    }
+
+    func testHoverIsSeparatedFromNativeDrawingAndGraphGestures() throws {
+        let surface = NativeInkCanvas.Surface(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
+        let point = CGPoint(x: 130, y: 70)
+        let hover = try XCTUnwrap(surface.gestureRecognizers?.compactMap { $0 as? UIHoverGestureRecognizer }.first)
+        XCTAssertEqual(hover.allowedTouchTypes, [NSNumber(value: UITouch.TouchType.pencil.rawValue)])
+        XCTAssertFalse(hover.cancelsTouchesInView)
+        XCTAssertTrue(surface.hitTest(point, with: HoverEvent()) === surface)
+        XCTAssertNil(surface.hitTest(CGPoint(x: -1, y: 50), with: HoverEvent()))
+        let touched = try XCTUnwrap(surface.hitTest(point, with: nil))
+        XCTAssertTrue(touched.isDescendant(of: surface.canvas))
+        XCTAssertFalse(surface.tip.isUserInteractionEnabled)
+    }
+
+    func testTipIsRoundTransientAndNeverSavedAsInk() {
+        let surface = NativeInkCanvas.Surface(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
+        let coordinator = NativeInkCanvas.Coordinator(pageID: UUID()) { _, _ in XCTFail("A hover cannot commit ink") }
+        coordinator.surface = surface
+        coordinator.select(pen, on: surface.canvas)
+        surface.configureTip(pen, scale: 4)
+        let point = CGPoint(x: 120, y: 80)
+        surface.showTip(at: point, distance: 0.2)
+        XCTAssertFalse(surface.tip.isHidden)
+        XCTAssertEqual(surface.tip.center, point)
+        XCTAssertEqual(surface.tip.bounds.size, CGSize(width: 12, height: 12))
+        XCTAssertEqual(surface.tip.layer.cornerRadius, 6)
+        XCTAssertEqual(surface.tip.layer.shadowOpacity, 0)
+        let near = surface.tip.alpha
+        surface.showTip(at: point, distance: 0.8)
+        XCTAssertLessThan(surface.tip.alpha, near)
+        coordinator.canvasViewDidBeginUsingTool(surface.canvas)
+        XCTAssertTrue(surface.tip.isHidden)
+        surface.showTip(at: point, distance: 0)
+        XCTAssertTrue(surface.tip.isHidden)
+        coordinator.endUse(on: surface.canvas, cancelled: true)
+        surface.showTip(at: point, distance: 0.3)
+        XCTAssertFalse(surface.tip.isHidden)
+        surface.showTip(at: nil, distance: 1)
+        XCTAssertTrue(surface.tip.isHidden)
+        surface.showTip(at: point, distance: 0.1)
+        surface.configureTip(nil, scale: 1)
+        XCTAssertTrue(surface.tip.isHidden)
+        XCTAssertTrue(surface.canvas.drawing.strokes.isEmpty)
+    }
+
     private func stroke(at point: CGPoint, date: Date = Date()) -> PKStroke {
         let samples = [point, CGPoint(x: point.x + 18, y: point.y + 7)].enumerated().map { index, location in
             PKStrokePoint(location: location, timeOffset: Double(index) / 90, size: CGSize(width: 3, height: 3),

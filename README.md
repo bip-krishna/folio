@@ -61,6 +61,8 @@ Open `Folio.xcodeproj` in Xcode, select the **Folio** scheme, choose **My Mac** 
 
 Folio uses PencilKit for live ink on iPad and iPhone. **Monoline** starts with an even width. Choose **Pen** or **Fountain** in the brush options for a pressure-sensitive line. The notebook keeps the original stroke curve and tip as you change pages, zoom, or reopen the app. Linked PDFs include an editable ink path and the stroke’s rendered appearance.
 
+On iPads that support Pencil hover, a round tip previews the selected ink color above the page. The tip disappears on contact and fades as you lift the Pencil away. It stays out of saved notes and PDF exports. On iPadOS 17.5 and later, Folio follows the [system hover preview preference](https://developer.apple.com/documentation/uikit/uipencilinteraction/prefershovertoolpreview).
+
 On iPad, turn on **Page settings → Write with Apple Pencil** to write with the Pencil and scroll with one finger. Folio also respects **Only Draw with Apple Pencil** in iPad Settings. **Continuous** is the default for Pencil-only writing unless you choose a different scrolling mode.
 
 Under **Page settings → Scrolling**, choose **Continuous** to scroll directly between existing pages or **Page by page** to use page buttons and thumbnails. **Endless paper** extends a notebook as you scroll, with no gaps between sections. Folio saves the extra area once you edit it and exports the saved sections as PDF pages. A stroke that crosses a section boundary can be clipped. Existing PDFs offer Continuous and Page by page. [See Endless paper on iPad](docs/screenshots/ipad-endless-paper.png)
