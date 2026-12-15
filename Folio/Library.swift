@@ -133,11 +133,32 @@ final class Library {
         books[index] = updated
         dirty.insert(book.id)
         scheduleSync(book.id)
-        pending[book.id]?.cancel()
-        pending[book.id] = Task {
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-            flush(book.id)
+        scheduleAutosave(updated)
+    }
+
+    private func scheduleAutosave(_ snapshot: Book) {
+        let id = snapshot.id
+        pending[id]?.cancel()
+        pending[id] = Task {
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                let data = try await Self.encoded(snapshot)
+                // Every newer edit, immediate store, flush or deletion cancels
+                // this task. The last check and atomic replacement are serialized.
+                try Task.checkCancellation()
+                try persist(data, for: id)
+                dirty.remove(id)
+            } catch {
+                guard !Task.isCancelled else { return }
+                problem = error.localizedDescription
+            }
+            pending[id] = nil
         }
+    }
+
+    @concurrent private static func encoded(_ book: Book) async throws -> Data {
+        try Task.checkCancellation()
+        return try JSONEncoder().encode(book)
     }
 
     @discardableResult
@@ -194,7 +215,11 @@ final class Library {
     }
 
     private func write(_ book: Book) throws {
-        try JSONEncoder().encode(book).write(to: directory.appending(path: book.id.uuidString + ".json"), options: .atomic)
+        try persist(JSONEncoder().encode(book), for: book.id)
+    }
+
+    private func persist(_ data: Data, for id: UUID) throws {
+        try data.write(to: directory.appending(path: id.uuidString + ".json"), options: .atomic)
     }
 }
 
@@ -212,6 +237,7 @@ struct PendingPDFSave: Codable {
 extension Library {
     private func store(_ book: Book) throws {
         try write(book)
+        pending.removeValue(forKey: book.id)?.cancel()
         if let i = books.firstIndex(where: { $0.id == book.id }) { books[i] = book }
         dirty.remove(book.id)
     }

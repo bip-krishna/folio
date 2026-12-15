@@ -23,9 +23,9 @@ struct MathInkRow: Sendable {
               !latest.highlighted, !latest.points.isEmpty else { return nil }
         let nearby = marks.suffix(176).compactMap { mark -> (Mark, CGRect)? in
             guard !mark.highlighted, mark.generatedMath != true, !mark.points.isEmpty else { return nil }
-            return (mark, bounds(of: mark))
+            return (mark, mark.centerlineBounds)
         }
-        let recent = bounds(of: latest)
+        let recent = latest.centerlineBounds
         let bars = nearby.filter { _, rect in
             (4...65).contains(rect.width) && rect.height <= max(2, rect.width * 0.29)
                 && abs(rect.midY - recent.midY) <= 85
@@ -114,11 +114,7 @@ struct MathInkRow: Sendable {
     }
 
     static func bounds(of marks: [Mark]) -> CGRect {
-        marks.reduce(.null) { $0.union(bounds(of: $1)) }
-    }
-
-    private static func bounds(of mark: Mark) -> CGRect {
-        mark.points.reduce(.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        marks.reduce(.null) { $0.union($1.centerlineBounds) }
     }
 
     private static func equalsRank(_ a: CGRect, _ b: CGRect) -> CGFloat? {
@@ -303,7 +299,7 @@ enum MathHandwriting {
         }
     }
 
-    private static func bounds(_ mark: Mark) -> CGRect { MathInkRow.bounds(of: [mark]) }
+    private static func bounds(_ mark: Mark) -> CGRect { mark.centerlineBounds }
 
     // Raised digits at the end of either side can be flattened into letters by OCR.
     static func raisedExponent(in marks: [Mark]) -> (base: [Mark], exponent: [Mark])? {

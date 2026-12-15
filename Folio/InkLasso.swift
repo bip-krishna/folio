@@ -8,8 +8,7 @@ enum InkSelection {
 
     private static func bounds(of mark: Mark) -> CGRect {
         if let native = mark.pencilDrawing { return native.bounds }
-        let centerline = mark.points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-        return centerline.insetBy(dx: -mark.width / 2, dy: -mark.width / 2)
+        return mark.centerlineBounds.insetBy(dx: -mark.width / 2, dy: -mark.width / 2)
     }
 
     static func enclosed(_ marks: [Mark], by points: [CGPoint], tapRadius: CGFloat) -> Set<UUID> {

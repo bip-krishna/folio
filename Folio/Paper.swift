@@ -34,11 +34,24 @@ struct Mark: Codable, Identifiable {
     }
 
     func translated(by offset: CGSize) -> Mark {
+        guard offset != .zero else { return self }
         var copy = self
         let transform = CGAffineTransform(translationX: offset.width, y: offset.height)
         copy.points = points.map { $0.applying(transform) }
         copy.pencilDrawing = pencilDrawing?.transformed(using: transform)
         return copy
+    }
+
+    var centerlineBounds: CGRect {
+        guard let first = points.first else { return .null }
+        var left = first.x, right = left, top = first.y, bottom = top
+        for point in points.dropFirst() {
+            left = min(left, point.x)
+            right = max(right, point.x)
+            top = min(top, point.y)
+            bottom = max(bottom, point.y)
+        }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
     }
 
     func hits(_ point: CGPoint, tolerance: CGFloat = 8) -> Bool {
@@ -50,6 +63,11 @@ struct Mark: Codable, Identifiable {
         if let stroke = pencilDrawing?.strokes.first {
             return stroke.hits(samples, tolerance: tolerance)
         }
+        // The widest pressure band is less than 1.5 times the nominal
+        // diameter. Reject distant strokes before constructing smoothed paths.
+        let margin = tolerance + width * 0.75
+        let area = centerlineBounds.insetBy(dx: -margin, dy: -margin)
+        guard samples.contains(where: area.contains) else { return false }
         for run in inkRuns {
             guard var start = run.points.first else { continue }
             let radius = tolerance + run.width / 2
