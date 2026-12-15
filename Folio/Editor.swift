@@ -59,6 +59,9 @@ struct Editor: View {
     @State private var erasures: Set<UUID> = []
     @State private var gesturePage: UUID?
     @State private var selectionPage: UUID?
+    @State private var magicPreview: MagicPreview?
+    @State private var magicWork: Task<Void, Never>?
+    @State private var originalInk = false
     @State private var undoStack: [[Leaf]] = []
     @State private var redoStack: [[Leaf]] = []
     @State private var activeText: PageText?
@@ -226,9 +229,12 @@ struct Editor: View {
             cancelMath()
         }
         .onChange(of: automaticMath) { _, _ in cancelMath() }
+        .onChange(of: book.modified) { _, _ in
+            if magicPreview != nil || magicWork != nil { clearMagic() }
+        }
         .task(id: book.id) { await recoverOlderEquations() }
         .task(id: pendingMath) { await refreshPendingMath() }
-        .onDisappear { cancelMath() }
+        .onDisappear { cancelMath(); clearMagic() }
     }
 
     private func titleBand(wide: Bool) -> some View {
@@ -493,6 +499,11 @@ struct Editor: View {
                                        pencilPalette: $pencilPalette, automaticMath: $automaticMath)
                         if tool == .text { textInstructions }
                         if tool == .lasso { selectionControls }
+                        if tool == .magic {
+                            MagicControls(preview: magicPreview, analyzing: magicWork != nil, original: $originalInk,
+                                          apply: applyMagic, clear: clearMagic)
+                                .id(magicPreview?.id)
+                        }
                     }
                 }
                 .background(FolioStyle.cream.overlay { FolioGrid() })
@@ -623,7 +634,9 @@ struct Editor: View {
                 .accessibilityHidden(true)
             }
             #endif
-            if tool == .erase {
+            if tool == .magic {
+                magicLoop(pageID: nil, scale: scale, origin: bounds.origin)
+            } else if tool == .erase {
                 InkInput(pencilOnly: pencilWriting, move: { samples in
                     eraseOnFreeCanvas(samples, scale: scale, origin: bounds.origin)
                 }, finish: { accepted in
@@ -694,6 +707,8 @@ struct Editor: View {
                         inlineEditor(selected, on: leaf, scale: scale)
                     }
                 }
+            } else if tool == .magic && tile == nil {
+                magicLoop(pageID: leaf.id, scale: scale, origin: .zero)
             } else if tool == .lasso {
                 InkLasso(marks: leaf.ink ?? [], pageSize: leaf.size, scale: scale, pencilOnly: pencilWriting,
                          freeCanvas: tile != nil, selected: selection(on: leaf), move: moveSelection)
@@ -804,6 +819,10 @@ struct Editor: View {
 
     private func visiblePage(_ leaf: Leaf, dots: Bool) -> Leaf {
         var visible = leaf
+        if !originalInk, let preview = magicPreview, preview.date == book.modified,
+           let edit = preview.edits.first(where: { $0.after.id == leaf.id }) {
+            visible.ink = edit.after.ink
+        }
         if dots, leaf.stock != .midnight { visible.stock = .dots }
         #if os(iOS)
         if let movingPlot, movingPlot.pageID == leaf.id,
@@ -966,7 +985,9 @@ struct Editor: View {
         }
     }
 
-    private func canvasEdits(placing parts: [(CanvasTile, Mark)], replacing ids: Set<UUID> = []) -> [(Leaf, Leaf)] {
+    private func canvasEdits(placing parts: [(CanvasTile, Mark)], replacing removed: Set<UUID> = [],
+                             correction: MagicCorrection? = nil) -> [(Leaf, Leaf)] {
+        let ids = correction?.ids ?? removed
         let indices = canvasIndices
         let additions = Dictionary(grouping: parts, by: \.0)
         var touched = Set(additions.keys)
@@ -981,6 +1002,9 @@ struct Editor: View {
                 original = index < book.pages.count ? book.pages[index] : canvasDrafts[index - book.pages.count]
             } else {
                 original = Leaf(stock: canvasStock, canvasTile: tile)
+            }
+            if let correction {
+                return (original, correction.applying(to: original, pieces: (additions[tile] ?? []).map(\.1)))
             }
             var edited = original
             let remaining = (edited.ink ?? []).filter { !ids.contains($0.id) }
@@ -1149,6 +1173,70 @@ struct Editor: View {
         return true
     }
 
+    private func magicLoop(pageID: UUID?, scale: CGFloat, origin: CGPoint) -> some View {
+        MagicLoop(scale: scale, pencilOnly: pencilWriting, origin: origin,
+                  region: magicPreview?.pageID == pageID ? magicPreview?.region : nil,
+                  begin: { originalInk = true }) { trace in
+            clearMagic()
+            let stamp = book.modified
+            let sheets: [(leaf: Leaf, origin: CGPoint)]
+            if let pageID, let index = sheetIndex(id: pageID) {
+                sheets = [(sheet(at: index), .zero)]
+            } else if pageID == nil {
+                let indices = canvasIndices
+                sheets = canvasWindow.tiles.compactMap { tile in
+                    guard let index = indices[tile], index < book.pages.count else { return nil }
+                    return (book.pages[index], tile.paperOrigin)
+                }
+            } else { return }
+            magicWork = Task {
+                let (selection, fit) = await MagicSelection.analyze(trace: trace, sheets: sheets, tapRadius: 8 / scale)
+                guard !Task.isCancelled else { return }
+                magicWork = nil
+                guard tool == .magic, stamp == book.modified else { return }
+                let edits = fit.map { magicEdits($0, pageID: pageID) } ?? []
+                let region = MagicSelection.outline(trace).boundingBoxOfPath
+                let tapped = max(region.width, region.height) <= 8 / scale
+                let bounds = tapped ? InkSelection.bounds(of: selection.marks).union(selection.labelBounds) : region
+                magicPreview = MagicPreview(date: stamp, selection: selection, correction: fit, edits: edits,
+                                            pageID: pageID, region: bounds.insetBy(dx: -3 / scale, dy: -3 / scale))
+            }
+        }
+    }
+
+    private func magicEdits(_ correction: MagicCorrection, pageID: UUID?) -> [(before: Leaf, after: Leaf)] {
+        if let pageID {
+            guard let leaf = book.pages.first(where: { $0.id == pageID }) else { return [] }
+            // A Free Canvas stroke can be clipped after switching to pages.
+            // Editing one copy here would leave stale ink in its other sections.
+            let ids = correction.ids
+            guard !book.pages.contains(where: { other in
+                other.id != pageID && other.ink?.contains(where: { ids.contains($0.id) }) == true
+            }) else { return [] }
+            return [(leaf, correction.applying(to: leaf))]
+        }
+        let parts = correction.strokes.flatMap { $0.canvasParts() }
+        guard Set(parts.map { $0.1.id }) == correction.ids else { return [] }
+        return canvasEdits(placing: parts, correction: correction)
+    }
+
+    private func applyMagic() {
+        guard let preview = magicPreview, !preview.edits.isEmpty, preview.date == book.modified else {
+            clearMagic()
+            return
+        }
+        clearMagic()
+        commitCanvas(preview.edits)
+        tool = .pen
+    }
+
+    private func clearMagic() {
+        magicWork?.cancel()
+        magicWork = nil
+        magicPreview = nil
+        originalInk = false
+    }
+
     private func selection(on leaf: Leaf) -> Binding<Set<UUID>> {
         Binding(get: { selectionPage == leaf.id ? selectedInk : [] }, set: { chosen in
             cancelMath()
@@ -1158,6 +1246,7 @@ struct Editor: View {
     }
 
     private func clearSelection() {
+        clearMagic()
         selectionPage = nil
         selectedInk.removeAll()
     }

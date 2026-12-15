@@ -75,6 +75,22 @@ The pen and highlighter keep independent colors and widths. Tap a swatch or widt
 - **Squeeze** Apple Pencil Pro with **Show Tool Palette** selected to open a circular toolkit around the hovering tip. Tap a tool, the color swatch, or the stroke-width icon. Squeeze again, tap outside the ring, or tap its center to dismiss it. Without a hover location the toolkit opens in the center of the editor. The **Pencil toolkit** button beside Page settings opens the same ring. [See the circular toolkit on iPad](docs/screenshots/ipad-pencil-toolkit.png)
 - Change either gesture in **Settings → Apple Pencil**. Folio also supports the previous-tool, color-palette, and ink-attributes actions where iPadOS offers them. [Apple Pencil settings](https://support.apple.com/guide/ipad/ipadc55b6c7a/ipados)
 
+## Tidy tables and shapes with Magic Pen
+
+1. Draw a table with the ordinary Pen. Use a closed outline or four sides, then draw each divider all the way across. Keep the outside edges roughly horizontal and vertical.
+2. Choose **Magic Pen** (the wand) in the toolbar or the Apple Pencil Pro squeeze wheel. Circle the entire table, including the corners. You can also drag diagonally to select a box, or tap one stroke.
+3. Folio previews the straightened grid. Use **Original** and **Preview** to compare. **Apply** saves the cleaned borders as editable ink and switches back to Pen. **Undo** restores the entire selection in one step. **Cancel** leaves the page untouched.
+
+| Original ink | Cleaned preview |
+| --- | --- |
+| [<img src="docs/screenshots/ipad-magic-pen-original.png" width="260" alt="A hand-drawn table with uneven edges and two typed column headings on iPad">](docs/screenshots/ipad-magic-pen-original.png) | [<img src="docs/screenshots/ipad-magic-pen.png" width="260" alt="Magic Pen aligns the same table and preserves both headings">](docs/screenshots/ipad-magic-pen.png) |
+
+On a narrow screen the eye switches views, the sparkles request a suggestion and the checkmark applies the preview. [See Magic Pen on iPhone](docs/screenshots/iphone-magic-pen.png) · [See the Mac editor](docs/screenshots/mac-magic-pen.png)
+
+The same tool fits a single line, rectangle, circle, oval or triangle. It leaves cell contents, highlighting and linked math alone. On Free canvas you can circle ink across section boundaries. On a PDF, select annotations you drew in Folio. The underlying PDF stays intact.
+
+**Suggest** asks for one idea about the selection, such as a clearer column heading. Only this button starts text recognition and a request to [Apple’s on-device language model](https://developer.apple.com/foundation-models-framework/). Folio uses the shape type and up to 600 characters of selected text and recognized handwriting. Suggestions stay on the device and never write into the note. On supported devices with iOS, iPadOS or macOS 26 or later, [enable Apple Intelligence](https://support.apple.com/en-us/121115) and allow the model to download. When the model is unavailable, Folio labels the built-in advice **Quick tip**. Shape cleanup works offline without Apple Intelligence.
+
 ## Solve and plot math on the page
 
 - In the **Text** tool, type an expression followed by `=` to use Apple's keyboard math suggestions on iOS/iPadOS 18 or macOS 15 and later.
