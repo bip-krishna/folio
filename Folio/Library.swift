@@ -52,6 +52,22 @@ struct Book: Identifiable, Codable {
     var canSyncNotebook: Bool {
         link == nil && !pages.isEmpty && pages.allSatisfy { $0.pdfPage == nil && $0.pdfSize == nil }
     }
+
+    // Validate at file boundaries only. Page IDs route edits, and graph limits
+    // must form a positive range. A cross-tile stroke shares an ID across pages.
+    var hasUsablePages: Bool {
+        guard !pages.isEmpty, Set(pages.map(\.id)).count == pages.count else { return false }
+        for page in pages {
+            guard page.size.width.isFinite, page.size.height.isFinite,
+                  page.size.width > 0, page.size.height > 0 else { return false }
+            if let ink = page.ink, Set(ink.map(\.id)).count != ink.count { return false }
+            if let links = page.mathLinks {
+                guard Set(links.map(\.id)).count == links.count,
+                      links.allSatisfy({ PlotScale.bounds.contains($0.plotLimit) }) else { return false }
+            }
+        }
+        return true
+    }
 }
 
 @MainActor @Observable
@@ -83,7 +99,7 @@ final class Library {
                 where file.pathExtension == "json" {
                 do {
                     let book = try JSONDecoder().decode(Book.self, from: Data(contentsOf: file))
-                    guard !book.pages.isEmpty, file.deletingPathExtension().lastPathComponent == book.id.uuidString else {
+                    guard book.hasUsablePages, file.deletingPathExtension().lastPathComponent == book.id.uuidString else {
                         throw CocoaError(.fileReadCorruptFile)
                     }
                     books.append(book)
