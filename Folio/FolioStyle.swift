@@ -16,7 +16,7 @@ enum FolioStyle {
     static let accent = color(0x903B4B)
     static let line = color(0xD8CCD0)
 
-    private static func color(_ rgb: UInt32) -> Color {
+    static func color(_ rgb: UInt32) -> Color {
         Color(.sRGB, red: Double(rgb >> 16) / 255,
               green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
