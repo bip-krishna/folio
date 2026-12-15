@@ -500,6 +500,8 @@ struct Editor: View {
         }
     }
 
+    private var canvasStock: Stock { book.pages.first?.stock == .midnight ? .midnight : .dots }
+
     private func freeCanvas(width: CGFloat, viewport: CGSize) -> some View {
         let viewportSpace = paperViewport
         let size = CGSize(width: width, height: width * CanvasTile.paperSize.height / CanvasTile.paperSize.width)
@@ -523,7 +525,6 @@ struct Editor: View {
                     let leaf = sheet(at: index)
                     let offset = cell.offset(in: size)
                     pageControls(on: leaf, width: width, scale: width / leaf.size.width, graphs: graphLinks(on: leaf))
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
                         .offset(x: offset.width, y: offset.height)
                 }
             }
@@ -537,14 +538,17 @@ struct Editor: View {
                                                   width: viewport.width / scale, height: viewport.height / scale), tileSize: size)
         } action: { geometry in
             let window = geometry.window
+            let initialCapture = canvasCapture == nil
             if pageZoomPreview.transform.isIdentity, canvasCapture?.bounds != geometry.captureBounds {
                 canvasCapture = CanvasCapture(bounds: geometry.captureBounds)
             }
-            guard scrollMode == .canvas, window != canvasWindow || canvasDrafts.isEmpty else { return }
+            // A fully written window legitimately has no drafts. Moving the
+            // capture within it should not rescan every page in the notebook.
+            guard scrollMode == .canvas, window != canvasWindow || initialCapture else { return }
             let positions = CanvasTile.positions(for: book.pages)
-            if window.minimum != canvasWindow.minimum || window.maximum != canvasWindow.maximum || canvasDrafts.isEmpty {
+            if window.minimum != canvasWindow.minimum || window.maximum != canvasWindow.maximum || initialCapture {
                 canvasDrafts = window.drafts(reusing: canvasDrafts, occupied: Set(positions), typingOn: textPage,
-                                              stock: book.pages.first?.stock == .midnight ? .midnight : .dots)
+                                              stock: canvasStock)
             }
             canvasWindow = window
             if let id = pageJump, let index = sheetIndex(id: id) {
@@ -724,8 +728,17 @@ struct Editor: View {
         }
     }
 
-    @ViewBuilder
     private func pageControls(on leaf: Leaf, width: CGFloat, scale: CGFloat, graphs: [LiveMathLink]) -> some View {
+        // Give every control the same page origin. A transparent plot region
+        // must never center its smaller expand button before the offsets apply.
+        ZStack(alignment: .topLeading) {
+            pageOverlays(on: leaf, width: width, scale: scale, graphs: graphs)
+        }
+        .frame(width: width, height: leaf.size.height * scale, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private func pageOverlays(on leaf: Leaf, width: CGFloat, scale: CGFloat, graphs: [LiveMathLink]) -> some View {
         if tool == .hand || tool.isInkTool {
             ForEach(graphs) { link in
                 if let bounds = link.graph?.bounds {
@@ -967,7 +980,7 @@ struct Editor: View {
             if let index = indices[tile] {
                 original = index < book.pages.count ? book.pages[index] : canvasDrafts[index - book.pages.count]
             } else {
-                original = Leaf(stock: .dots, canvasTile: tile)
+                original = Leaf(stock: canvasStock, canvasTile: tile)
             }
             var edited = original
             let remaining = (edited.ink ?? []).filter { !ids.contains($0.id) }

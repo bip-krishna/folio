@@ -169,6 +169,10 @@ final class MathNotesFlow: XCTestCase {
 
         let onPageRange = try XCTUnwrap(graph.value as? String)
         let onPageFrame = graph.frame
+        let expand = app.buttons["openPlotZoom"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        XCTAssertEqual(expand.frame.maxX, onPageFrame.maxX, accuracy: 2)
+        XCTAssertEqual(expand.frame.minY, onPageFrame.minY, accuracy: 2)
         // A finger tap opens the full graph while the Pencil tool remains selected.
         graph.coordinate(withNormalizedOffset: CGVector(dx: 0.46, dy: 0.5)).tap()
         let viewport = app.descendants(matching: .any)["plotInspectorGraph"].firstMatch
@@ -196,7 +200,6 @@ final class MathNotesFlow: XCTestCase {
         XCTAssertNotEqual(graph.value as? String, onPageRange)
         XCTAssertEqual(graph.frame.origin.x, onPageFrame.origin.x, accuracy: 2)
         reopen(app)
-        let expand = app.buttons["openPlotZoom"]
         XCTAssertTrue(expand.waitForExistence(timeout: 5))
         expand.tap()
         XCTAssertTrue(viewport.waitForExistence(timeout: 5))

@@ -37,13 +37,16 @@ struct NotebookPlot {
 
     /// Match the graph inspector's coordinates. The touch surface can start
     /// between tiles, and the paper square may already have moved in this drag.
-    func pinchAnchor(at point: CGPoint, translation: CGSize) -> CGPoint {
+    func pinchAnchor(at point: CGPoint, translation: CGSize, scale: CGFloat) -> CGPoint {
         let origin = Self.origin(for: bounds.size, at: CGPoint(x: bounds.minX + translation.width,
                                                                y: bounds.minY + translation.height), on: pageSize)
         let radius = Leaf.plotSide(on: pageSize) / 2 - MathPlot.paperInset
-        let x = (point.x - inputOffset.width - origin.x - bounds.width / 2) / radius
-        let y = (origin.y + bounds.height / 2 + inputOffset.height - point.y) / radius
-        return CGPoint(x: min(1, max(-1, x)), y: min(1, max(-1, y)))
+        let x = point.x - inputOffset.width - origin.x - bounds.width / 2
+        let y = origin.y + bounds.height / 2 + inputOffset.height - point.y
+        // Touch and layout coordinates round independently. Suppress only
+        // sub-point noise at the center so repeated centered pinches stay put.
+        if max(abs(x), abs(y)) * scale < 0.5 { return .zero }
+        return CGPoint(x: min(1, max(-1, x / radius)), y: min(1, max(-1, y / radius)))
     }
 
     func transform(translation: CGSize, magnification: CGFloat) -> PlotChange {

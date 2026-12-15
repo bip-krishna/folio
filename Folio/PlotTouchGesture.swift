@@ -100,7 +100,7 @@ final class PlotTouchGesture: UIGestureRecognizer, UIGestureRecognizerDelegate {
     private func advance() {
         let (next, distance) = geometry()
         if span > 1, distance > 1, distance != span, let plot, let viewport {
-            let anchor = plot.pinchAnchor(at: center, translation: translation)
+            let anchor = plot.pinchAnchor(at: center, translation: translation, scale: canvas?.zoomScale ?? 1)
             self.viewport = viewport.magnified(by: distance / span, at: anchor)
         }
         translation.width += next.x - center.x

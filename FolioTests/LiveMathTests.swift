@@ -78,11 +78,14 @@ struct LiveMathTests {
         let radius = Leaf.plotSide(on: page.size) / 2 - MathPlot.paperInset
         let touch = CGPoint(x: plot.bounds.midX + offset.width + drag.width + radius / 2,
                             y: plot.bounds.midY + offset.height + drag.height - radius / 4)
-        let anchor = canvasPlot.pinchAnchor(at: touch, translation: drag)
+        let anchor = canvasPlot.pinchAnchor(at: touch, translation: drag, scale: 1)
         #expect(abs(anchor.x - 0.5) < 0.0001 && abs(anchor.y - 0.25) < 0.0001)
         let zoomed = canvasPlot.viewport.magnified(by: 2, at: anchor)
         #expect(abs(zoomed.center.x + zoomed.limit * anchor.x - 5) < 0.0001)
         #expect(abs(zoomed.center.y + zoomed.limit * anchor.y - 2.5) < 0.0001)
+        let rounded = CGPoint(x: plot.bounds.midX + 0.2, y: plot.bounds.midY - 0.1)
+        #expect(plot.pinchAnchor(at: rounded, translation: .zero, scale: 1) == .zero)
+        #expect(plot.pinchAnchor(at: rounded, translation: .zero, scale: 4) != .zero)
         let change = plot.transform(translation: CGSize(width: 30, height: 67), magnification: 1.6)
         let annotation = line(plot.bounds.midX + 30, plot.bounds.midY + 67, 11, 5)
         page.ink?.append(annotation)
