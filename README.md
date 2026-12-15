@@ -13,7 +13,7 @@ The sample *Botanical studies* notebook shows how Folio adapts from an iPhone to
 
 The text tool places the cursor beside the sketch to type “leaf tip.” [Typing on iPhone](docs/screenshots/iphone-inline-text.png) · [Typing on iPad](docs/screenshots/ipad-inline-text.png)
 
-The *Ink studies* notebook shows the same sample path in cobalt Monoline, white Pen, and rose Fountain on Midnight dots. Each curve uses the same changes in pressure so you can compare the tips. [Compare the three pen tips on iPad](docs/screenshots/ipad-handwriting.png) · [See the brush controls](docs/screenshots/ipad-brush-options.png)
+The *Ink studies* notebook shows the same sample path in cobalt Monoline, white Pen, and rose Fountain on Midnight dots. Each curve uses the same changes in pressure so you can compare the tips. [Compare the three sample strokes](docs/screenshots/ipad-handwriting.png) · [iPad brush controls](docs/screenshots/ipad-brush-options.png) · [iPhone brush controls](docs/screenshots/iphone-brush-options.png)
 
 ## Downloads and releases
 
@@ -59,9 +59,13 @@ Open `Folio.xcodeproj` in Xcode, select the **Folio** scheme, choose **My Mac** 
 
 ## Write with Apple Pencil on iPad
 
-Folio uses PencilKit for live ink on iPad and iPhone. **Monoline** starts with an even width. Choose **Pen** or **Fountain** in the brush options for a pressure-sensitive line. The notebook keeps the original stroke curve and tip as you change pages, zoom, or reopen the app. Linked PDFs include an editable ink path and the stroke’s rendered appearance.
+Folio uses PencilKit for live ink on iPad and iPhone. Open **Pen tips** on the iPad wheel or tap the selected pen in the toolbar. **Monoline** keeps an even width. **Pen** and **Fountain** respond to pressure. **Pencil**, **Crayon** and **Watercolor** use textured ink. Each tip remembers its own width. Linked PDFs include an editable ink path and the stroke’s rendered appearance.
 
-On iPads that support Pencil hover, a round tip previews the selected ink color above the page. The tip disappears on contact and fades as you lift the Pencil away. It stays out of saved notes and PDF exports. On iPadOS 17.5 and later, Folio follows the [system hover preview preference](https://developer.apple.com/documentation/uikit/uipencilinteraction/prefershovertoolpreview).
+**Calligraphy** on iOS and iPadOS 26 or later uses a flat nib. Set the angle in the brush options. When **Follow Pencil Pro barrel roll** is on, rotate the Pencil while hovering to set the angle for the next stroke. The angle stays steady during contact. Older systems display a simpler line for unsupported ink.
+
+**Smooth on lift** softens small wobbles when you finish a stroke on iPad and iPhone. Smoothing is off by default. Choose Low, Medium or High for each tip and the highlighter, or use one level for all brushes.
+
+On iPads that support Pencil hover, the tip previews the ink color and nib orientation above the page. It disappears on contact and fades as you lift the Pencil away. It stays out of saved notes and PDF exports. On iPadOS 17.5 and later, Folio follows the [system hover preview preference](https://developer.apple.com/documentation/uikit/uipencilinteraction/prefershovertoolpreview).
 
 On iPad, turn on **Page settings → Write with Apple Pencil** to write with the Pencil and scroll with one finger. Folio also respects **Only Draw with Apple Pencil** in iPad Settings. **Continuous** is the default for Pencil-only writing unless you choose a different scrolling mode.
 
@@ -69,10 +73,24 @@ Under **Page settings → Scrolling**, choose **Continuous** to scroll directly 
 
 Choose **Free canvas** in **Page settings → Scrolling** for dotted paper you can explore horizontally or vertically. Write across section boundaries in one stroke. Erasing or undoing the stroke affects every section it crosses. Use **Hand** or Pencil-only writing to pan with a finger. Pinch with two fingers to zoom around your fingers, or use the trackpad on Mac. **Page settings → Page zoom** also offers fixed zoom levels. Folio exports each saved section as a separate PDF page. [Free canvas on iPad](docs/screenshots/ipad-free-canvas.png)
 
-The pen and highlighter keep independent colors and widths. Tap a swatch or width dot for a quick change. The **+** color well opens the system color picker, and each brush remembers its most recent custom color. Open the brush options for the full palette and width slider. The floating pill uses Liquid Glass on iPadOS 26 and later. [iPad brush options](docs/screenshots/ipad-brush-options.png)
+The pen and highlighter keep separate colors, widths and line styles. Choose **Solid**, **Dashed** or **Dotted** on iPad or iPhone. The pattern appears when you lift the tip and the full line stays a single editable stroke. Tap a swatch or width dot for a quick change. The **+** color well opens the system color picker. The floating pill uses Liquid Glass on iPadOS 26 and later. [iPad brush options](docs/screenshots/ipad-brush-options.png)
+
+### Apple Pencil Pro squeeze menu
+
+Choose **Settings → Apple Pencil → Squeeze → Show Tool Palette** on iPad. In a notebook, squeeze and release near the page. The wheel opens near the tip, or at the center if no hover location is available. The **Pencil toolkit** button in the toolbar opens the same wheel.
+
+| Squeeze menu | Pen tips | Calligraphy settings |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/ipad-pencil-toolkit.png" width="220" alt="The Pencil wheel with Undo and Redo in the middle">](docs/screenshots/ipad-pencil-toolkit.png) | [<img src="docs/screenshots/ipad-pen-tips.png" width="220" alt="Seven pen tips around the history buttons">](docs/screenshots/ipad-pen-tips.png) | [<img src="docs/screenshots/ipad-calligraphy.png" width="220" alt="Nib angle, barrel roll and stabilization in the brush settings">](docs/screenshots/ipad-calligraphy.png) |
+
+- Tap **Undo** or **Redo** in the middle as many times as needed. A stroke across Free canvas sections counts as one edit. Keep writing beside the wheel, even while the pen tips or colors are open.
+- Tap **Pen** to return from Pencil to your last pen. Tap **Pen tips** to choose a different one. The outer ring also has Pencil, Highlight, Erase, Lasso, Magic Pen, Text, Hand, color, width, line style and brush settings.
+- Tap the back arrow to return from a submenu. Tap **×**, tap outside, or squeeze again to close the wheel.
+
+### Other Pencil shortcuts
 
 - **Double tap** the side of Apple Pencil Pro or Apple Pencil (2nd generation). Choose **Switch Between Current Tool and Eraser** in iPad Settings to erase a stroke and double tap back to your writing tool.
-- **Squeeze** Apple Pencil Pro with **Show Tool Palette** selected to open a circular toolkit around the hovering tip. Tap a tool, the color swatch, or the stroke-width icon. Squeeze again, tap outside the ring, or tap its center to dismiss it. Without a hover location the toolkit opens in the center of the editor. The **Pencil toolkit** button beside Page settings opens the same ring. [See the circular toolkit on iPad](docs/screenshots/ipad-pencil-toolkit.png)
+- For a different **Squeeze** shortcut, choose eraser or previous tool in iPad Settings. A quick squeeze switches tools. Hold to use the other tool temporarily and release to return to your original tip.
 - Change either gesture in **Settings → Apple Pencil**. Folio also supports the previous-tool, color-palette, and ink-attributes actions where iPadOS offers them. [Apple Pencil settings](https://support.apple.com/guide/ipad/ipadc55b6c7a/ipados)
 
 ## Tidy tables and shapes with Magic Pen
@@ -165,6 +183,6 @@ Linked saves add PDF annotations to the existing document and retain a private o
 
 ## Verification
 
-The Xcode UI suite switches tools, changes ink colors and widths, draws and selects handwriting, checks undo and redo, types directly on the page, and reopens notebooks. On iPad it also checks that a long stroke is visible after reopening, one finger can scroll across a page boundary with Pen selected, Endless paper saves edited sections, and the circular toolkit changes tools, colors, and widths. Unit tests cover Pencil gesture preferences, rapidly written strokes, older notebooks, and the appearance of ink in reopened PDFs. The development build was installed and launched on an iPad Air over USB. Pencil feel and physical barrel gestures still need a hands-on check.
+The Xcode UI suite switches tools, changes ink colors and widths, draws and selects handwriting, checks undo and redo, types directly on the page, and reopens notebooks. On iPad it also checks pen tips, line styles, writing beside the wheel, undoing a stroke across Free canvas sections, scrolling across a page boundary and reopening long strokes. Unit tests cover Pencil gesture preferences, rapidly written strokes, older notebooks, and the appearance of ink in reopened PDFs. The simulator opens the same wheel from the toolbar. Hardware checks are still needed for physical squeeze, barrel roll and Pencil feel.
 
 A Drive for desktop integration check created a disposable PDF, wrote text at a selected page coordinate, reopened the notebook, and updated it again. Both automatic saves retained the same Drive file-provider item identifier. The check read the annotation back from the linked PDF and verified its text and bounds. Live upload from a signed-in iPhone or iPad has not been verified. For direct Google Drive, tests cover the picker callback, paginated PDF listing, same-file updates, the linked PDF save queue, and uploads, downloads, retries, and conflicts between two notebook libraries using test responses. A live sign-in and upload require a configured client.
